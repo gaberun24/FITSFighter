@@ -15,6 +15,8 @@ Electron-ablak, mellette a becsomagolt Python-motor. Ugyanaz a kód fut benne, m
 
 Munkakönyvtár: a `FITSFIGHTER_PROBA_AT=mappa` környezeti változóval az önpróba végén átviszi a munkakönyvtárat oda, és leírja, mi maradt itt.
 
+Kilépés: `ESET=munka npx electron proba-kilepes.js` (vagy `ures`, `fut`). El nem mentett munkánál és futó feldolgozásnál a program rákérdez, mielőtt bezárul; az Electron magától csak némán megtagadná.
+
 Teljes kör: `--onproba-kepek mappa` hozzáadásával új projektet hoz létre a mappa képeiből, feldolgozza, és megmutatja.
 
 ## Amit az első próba megmutatott (2026. december 31.)

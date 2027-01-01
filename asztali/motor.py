@@ -38,6 +38,7 @@ def main():
     for p in ("sympy", "mpmath", "isympy.py"):  # az ONNX Runtime csak a fejlesztői eszközeihez kéri, a futtatáshoz nem kell
         for q in glob.glob(os.path.join(site, p + "*")):
             shutil.rmtree(q) if os.path.isdir(q) else os.remove(q)
+    shutil.rmtree(os.path.join(site, "bin"), ignore_errors=True)  # parancssori indítók: nem kellenek, és az építő gép mappája van bennük
     for base, dirs, _ in os.walk(root):
         for d in [d for d in dirs if d in SKIP and "numpy" not in base]:
             shutil.rmtree(os.path.join(base, d))

@@ -40,7 +40,7 @@ Le JPG convient au partage, le TIFF ou le fichier Photoshop à la retouche. Sous
 # kezdes | Démarrage rapide | premiers pas débutant tutoriel
 Une image en quatre étapes :
 1. **Images :** sur la page [[Munkáim]], choisis [[Új projekt]] et dépose tes images brutes.
-2. **Empilement :** [[Feldolgozás indítása]]. Ensuite tout se fait seul, tu peux même fermer la fenêtre.
+2. **Empilement :** [[Feldolgozás indítása]]. Ensuite tout se fait seul. Si tu quittes entre-temps, le programme reprend au prochain démarrage.
 3. **Développement :** choisis le modèle, puis affine étape par étape, de gauche à droite.
 4. **Export :** télécharge l’image dans le format voulu.
 ![stack] À gauche une seule image brute, à droite 15 images empilées.

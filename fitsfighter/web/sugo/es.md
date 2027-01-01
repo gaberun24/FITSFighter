@@ -40,7 +40,7 @@ Ahora te toca con tu propia imagen. La ayuda se abre cuando quieras con el signo
 # kezdes | Inicio rápido | primeros pasos principiante tutorial
 Una imagen en cuatro pasos:
 1. **Imágenes:** en la página [[Munkáim]] elige [[Új projekt]] y suelta tus tomas originales.
-2. **Apilado:** [[Feldolgozás indítása]]. A partir de ahí va solo, incluso puedes cerrar la ventana.
+2. **Apilado:** [[Feldolgozás indítása]]. A partir de ahí va solo. Si sales mientras tanto, continúa la próxima vez que abras el programa.
 3. **Revelado:** elige la plantilla y afina paso a paso, de izquierda a derecha.
 4. **Exportar:** descarga la imagen en el formato que necesites.
 ![stack] A la izquierda una sola toma, a la derecha 15 tomas apiladas.

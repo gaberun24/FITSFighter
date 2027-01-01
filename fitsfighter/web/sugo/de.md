@@ -40,7 +40,7 @@ Jetzt ist dein eigenes Bild dran. Die Hilfe öffnest du jederzeit oben mit dem F
 # kezdes | Schnellstart | erste Schritte Anfänger Einführung
 Ein Bild in vier Schritten:
 1. **Bilder:** auf der Seite [[Munkáim]] auf [[Új projekt]] klicken und die Rohbilder hineinziehen.
-2. **Stacken:** [[Feldolgozás indítása]]. Ab hier läuft es von selbst, du kannst das Fenster auch schließen.
+2. **Stacken:** [[Feldolgozás indítása]]. Ab hier läuft es von selbst. Beendest du das Programm zwischendurch, macht es beim nächsten Start weiter.
 3. **Entwickeln:** Vorlage wählen und dann von links nach rechts verfeinern.
 4. **Export:** das Bild im gewünschten Format herunterladen.
 ![stack] Links ein einzelnes Rohbild, rechts 15 Bilder gestackt.

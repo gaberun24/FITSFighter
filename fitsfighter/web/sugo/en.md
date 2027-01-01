@@ -40,7 +40,7 @@ Now it is your turn. You can open the help at any time with the question mark at
 # kezdes | Quick start | first steps beginner tutorial
 One image in four steps:
 1. **Images:** on the [[Munkáim]] page choose [[Új projekt]] and drop in your raw frames.
-2. **Stacking:** [[Feldolgozás indítása]]. From here it runs by itself, you can even close the window.
+2. **Stacking:** [[Feldolgozás indítása]]. From here it runs by itself. If you quit meanwhile, it carries on the next time you start the program.
 3. **Developing:** pick the template, then refine step by step from left to right.
 4. **Export:** download the image in the format you need.
 ![stack] Left: a single raw frame. Right: 15 frames stacked.

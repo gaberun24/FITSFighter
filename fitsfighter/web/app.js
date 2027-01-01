@@ -189,7 +189,7 @@ ${raw?`<div data-lap="kepek"><div class="ketto"><section><div class="sor2"><h2>�
   kivitel(){this.draw();const v=!!this.ed?.valtozott();$('#kment').hidden=!v;$('#kszov').hidden=v;$('#kmb').onclick=async()=>{$('#kmb').disabled=true;await this.ed.ment();$('#kmb').disabled=false;this.kivitel()}},
   /* a feldolgozás indítása: új képeknél a felhasználó gombjára vár */
   inditas(){const p=this.p,w=D.dolgozo,uj=p.db-p.kesz,run=p.allapot==='fut',k=JSON.stringify([p.allapot,uj,p.jo_mp,run&&[w.fazis,w.kesz,w.adag],p.kep]);if(k===this.ik&&$('#indit').firstChild)return;this.ik=k;
-    $('#indit').innerHTML=p.allapot==='indithato'?`<div class="now" style="grid-template-columns:minmax(0,1fr)"><div class="sor2"><div><h2>${p.stackben?'Új fény vár':'Indulhat a feldolgozás'}</h2><p><span>${uj} új kép</span>${p.stackben?`. <span>A korábbi éjszakákat nem számolom újra.</span>`:''}</p></div><button class="btn pri nagy" id="ind">${p.stackben?'Új fény hozzáadása':'Feldolgozás indítása'}</button></div></div>`:run||p.allapot==='sor'?`<div class="now" style="grid-template-columns:minmax(0,1fr)"><div><h2>${run?'Dolgozom rajta':'Sorban áll'}</h2>${run?`<p>${esc(nowline())}</p>`:''}${bar(pct(p.adagok-p.adag_var+(run?w.resz||0:0),p.adagok),'Kész adagok')}<p class="num">${esc(eta(p))}</p><p class="sm">Innentől magától megy, az ablakot be is zárhatod.</p></div></div>`:p.kep?`<div class="info"><span>Kész, minden kép fel van dolgozva.</span> <a href="#/p/${p.slug}/kidolgozas">Tovább a kidolgozáshoz</a></div>`:p.miert?`<div class="info fi">${esc(p.miert)}</div>`:'<div class="info fi">Előbb kellenek a nyers képek.</div>';
+    $('#indit').innerHTML=p.allapot==='indithato'?`<div class="now" style="grid-template-columns:minmax(0,1fr)"><div class="sor2"><div><h2>${p.stackben?'Új fény vár':'Indulhat a feldolgozás'}</h2><p><span>${uj} új kép</span>${p.stackben?`. <span>A korábbi éjszakákat nem számolom újra.</span>`:''}</p></div><button class="btn pri nagy" id="ind">${p.stackben?'Új fény hozzáadása':'Feldolgozás indítása'}</button></div></div>`:run||p.allapot==='sor'?`<div class="now" style="grid-template-columns:minmax(0,1fr)"><div><h2>${run?'Dolgozom rajta':'Sorban áll'}</h2>${run?`<p>${esc(nowline())}</p>`:''}${bar(pct(p.adagok-p.adag_var+(run?w.resz||0:0),p.adagok),'Kész adagok')}<p class="num">${esc(eta(p))}</p><p class="sm">${D.asztali?'Innentől magától megy. Ha közben kilépsz, a következő indításkor folytatja.':'Innentől magától megy, az ablakot be is zárhatod.'}</p></div></div>`:p.kep?`<div class="info"><span>Kész, minden kép fel van dolgozva.</span> <a href="#/p/${p.slug}/kidolgozas">Tovább a kidolgozáshoz</a></div>`:p.miert?`<div class="info fi">${esc(p.miert)}</div>`:'<div class="info fi">Előbb kellenek a nyers képek.</div>';
     const b=$('#ind');if(b)b.onclick=()=>{b.disabled=true;act(()=>api(`api/projekt/${p.slug}/indit`,'POST'),'Elindítottam.')}},
   async frames(){
     const r=await api(`api/projekt/${this.slug}/kepek?tol=${this.from}&csak=${this.only}`).catch(()=>null);if(!r||!$('#fr'))return;
@@ -257,6 +257,14 @@ const work={
 
 /* a szerkeszto.js ezekből dolgozik */
 Object.assign(window,{project,downloads,$,$$,api,say,esc,hu,load,state:()=>D,kozos:{$,$$,esc,hu,dur,day,local,bar,pct,S,L}});
+
+/* ---- kilépés az asztali programból ---- */
+/* el nem mentett kidolgozásnál és futó feldolgozásnál előbb kérdez; az asztali ablak hívja bezáráskor is. Igaz, ha mehet. */
+window.kilepeskor=()=>new Promise(ok=>{const e=project.ed,uj=!!e?.valtozott(),fut=D?.dolgozo.allapot==='dolgozik';if(!uj&&!fut||$('.kild'))return ok(!$('.kild'));
+  const d=document.createElement('dialog');let mehet=false;d.className='kild';document.body.append(d);d.onclose=()=>{d.remove();ok(mehet)};const ki=()=>{mehet=true;d.close()};
+  d.innerHTML=`<h2>Kilépsz a programból?</h2>${uj?'<p>A kidolgozás változtatásait még nem mentetted el.</p>':''}${fut?'<p>A feldolgozó épp dolgozik. Ami eddig elkészült, megmarad, és a következő indításkor folytatja.</p>':''}<div class="gombok"><span class="sm uz" role="status"></span><button class="btn" data-m>Mégsem</button>${uj?'<button class="btn" data-k>Kilépés mentés nélkül</button><button class="btn pri" data-s>Mentés és kilépés</button>':'<button class="btn pri" data-k>Kilépés</button>'}</div>`;
+  $('[data-m]',d).onclick=()=>d.close();$('[data-k]',d).onclick=ki;const s=$('[data-s]',d);if(s)s.onclick=async()=>{$$('button',d).forEach(b=>b.disabled=true);$('.uz',d).textContent='Mentés…';await e.ment();if(!e.valtozott())return ki();d.close()};
+  d.showModal();(s||$('[data-k]',d)).focus()});
 
 /* ---- keret ---- */
 let view=null;

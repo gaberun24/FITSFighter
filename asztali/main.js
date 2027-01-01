@@ -74,6 +74,20 @@ async function finish(result) {
   app.exit(result.hiba ? 1 : 0);
 }
 
+// Kilépés az ablak bezárásával vagy Cmd+Q-val: az oldal előbb rákérdez, ha van el nem mentett munka vagy fut a feldolgozás.
+// Az Electron magától csak némán megtagadná a bezárást. Ha az oldal nem felel, a kilépés akkor is működik.
+let sure = false, asking = false;
+async function leave() {
+  if (asking || sure || !win) return;
+  asking = true;
+  const run = code => win.webContents.executeJavaScript(code).catch(() => null);
+  const there = await Promise.race([run('typeof window.kilepeskor'), wait(2000)]) === 'function';
+  const gone = new Promise(r => win.webContents.once('render-process-gone', () => r(true)));
+  sure = !there || await Promise.race([run('window.kilepeskor()'), gone]) !== false;
+  asking = false;
+  if (sure) win.destroy();
+}
+
 // mappa vagy fájlok választása; csak a saját oldalunk kérheti
 ipcMain.handle('valaszt', async (e, mappa) => {
   if (!origin || new URL(e.senderFrame.url).origin !== origin) return [];
@@ -133,6 +147,7 @@ async function main() {
   session.defaultSession.setPermissionRequestHandler((_, __, answer) => answer(false));
   win = new BrowserWindow({width: 1400, height: 900, minWidth: 900, minHeight: 600, show: !PROBE, backgroundColor: '#0f1214', title: 'FITSFighter', autoHideMenuBar: true,
     webPreferences: {contextIsolation: true, sandbox: true, nodeIntegration: false, preload: path.join(__dirname, 'hid.js')}});
+  if (!PROBE) win.on('close', e => { if (!sure && !leaving) { e.preventDefault(); leave(); } });
   await win.loadFile(path.join(__dirname, 'varakozas.html'));
   const port = await freePort();
   origin = `http://127.0.0.1:${port}`;
@@ -187,6 +202,9 @@ if (!PROBE && !app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.on('window-all-closed', () => app.quit());
-  app.on('before-quit', e => { if (!leaving && kids.length) { e.preventDefault(); stop().then(() => app.quit()); } });
+  app.on('before-quit', e => {
+    if (!PROBE && !sure && !leaving && win && !win.isDestroyed()) { e.preventDefault(); return leave(); }
+    if (!leaving && kids.length) { e.preventDefault(); stop().then(() => app.quit()); }
+  });
   app.whenReady().then(main).catch(e => failed(String(e && e.stack || e), app.getPath('userData')));
 }

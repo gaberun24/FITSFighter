@@ -40,7 +40,7 @@ Most jöhet a saját képed. A súgót fent, a kérdőjelnél bármikor megnyith
 # kezdes | Gyors kezdés | első lépések kezdő bemutató
 Négy lépés egy kép:
 1. **Képek:** a [[Munkáim]] oldalon [[Új projekt]], és húzd bele a nyers képeidet.
-2. **Összeadás:** [[Feldolgozás indítása]]. Innentől magától megy, az ablakot be is zárhatod.
+2. **Összeadás:** [[Feldolgozás indítása]]. Innentől magától megy. Ha közben kilépsz, a következő indításkor folytatja.
 3. **Kidolgozás:** válaszd ki a sablont, és a lépéseken balról jobbra haladva finomíts.
 4. **Kivitel:** töltsd le a képet abban a formában, ami kell.
 ![stack] Balra egyetlen nyers kép, jobbra 15 kép összeadva.
