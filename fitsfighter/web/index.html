@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>FITSFighter</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<script src="nyelv.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="piros" color-interpolation-filters="sRGB"><feColorMatrix values=".30 .50 .20 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/></filter></svg>
+<header><div class="wrap">
+  <a class="logo" href="#/" translate="no"><img src="logo.svg" width="26" height="26" alt="">FITSFighter</a>
+  <nav id="nav"><a href="#/">Munkáim</a><a href="#/statisztika">Statisztika</a><a href="#/egbolt">Égbolt</a><a href="#/tervezo">Tervező</a><a href="#/feldolgozas">Feldolgozás</a></nav>
+  <div class="srv" id="srv"></div>
+  <button class="btn ic" id="sg" aria-expanded="false" aria-controls="sugo" title="Súgó (F1)" aria-label="Súgó">?</button>
+  <button class="btn" id="bg" aria-expanded="false" aria-controls="beall">Beállítások</button>
+</div></header>
+<div class="note" id="note" role="alert" hidden><div class="wrap"></div></div>
+<main class="wrap" id="app"><p class="empty">Betöltés…</p></main>
+<aside id="beall" aria-label="Beállítások" hidden></aside>
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+<script src="galeria.js"></script>
+<script src="eszleles.js"></script>
+<script src="beallitas.js"></script>
+<script src="hiba.js"></script>
+<script src="statisztika.js"></script>
+<script src="egbolt.js"></script>
+<script src="tervezo.js"></script>
+<script src="kivitel.js"></script>
+<script src="kevero.js"></script>
+<script src="szerkeszto.js"></script>
+<script src="sugo.js"></script>
+</body>
+</html>

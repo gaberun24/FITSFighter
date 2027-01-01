@@ -1,0 +1,53 @@
+Mások munkája a FITSFighterben / Other people's work in FITSFighter
+
+Ezekre a saját licencük érvényes. A könyvtárak teljes licencszövege a telepített program mappájában, a könyvtárak mellett van.
+Each item is covered by its own licence. The full texts of the library licences are in the installed program, next to the libraries.
+
+
+KÖNYVTÁRAK / LIBRARIES
+
+Electron, Chromium        MIT, BSD ...            https://www.electronjs.org
+Python                    PSF-2.0                 https://www.python.org
+NumPy                     BSD-3-Clause            https://numpy.org
+OpenCV                    Apache-2.0              https://opencv.org
+FFmpeg                    LGPL-2.1                https://ffmpeg.org (az OpenCV és az Electron része / part of OpenCV and Electron)
+rawpy                     MIT                     https://github.com/letmaik/rawpy
+LibRaw                    LGPL-2.1, CDDL-1.0      https://www.libraw.org
+ONNX Runtime              MIT                     https://onnxruntime.ai
+Microsoft DirectML        Microsoft               https://www.nuget.org/packages/Microsoft.AI.DirectML (csak Windows / Windows only)
+FastAPI                   MIT                     https://fastapi.tiangolo.com
+Starlette                 BSD-3-Clause            https://www.starlette.io
+Uvicorn                   BSD-3-Clause            https://www.uvicorn.org
+Pydantic, pydantic-core   MIT                     https://pydantic.dev
+annotated-doc             MIT
+annotated-types           MIT
+AnyIO                     MIT
+certifi                   MPL-2.0
+Click                     BSD-3-Clause
+FlatBuffers               Apache-2.0
+h11                       MIT
+idna                      BSD-3-Clause
+OpenTelemetry API         Apache-2.0
+packaging                 Apache-2.0, BSD-2-Clause
+Protocol Buffers          BSD-3-Clause
+typing-extensions         PSF-2.0
+typing-inspection         MIT
+
+
+ADATOK / DATA
+
+Tycho-2                   BSD                     Høg et al. 2000, A&A 355, L27; ESA
+                                                  csillagkatalógus és Tejút-térkép / star catalogue and Milky Way map
+OpenNGC                   CC BY-SA 4.0            Mattia Verga, https://github.com/mattiaverga/OpenNGC
+                                                  átalakítva / modified: egitestek.tsv.gz, ugyanezzel a licenccel / under the same licence
+GeoNames                  CC BY 4.0               https://www.geonames.org
+                                                  településlista, rövidítve / list of towns, shortened
+NSNS DR0.2                CC BY-NC-SA 4.0         Stefan Ziegenbalg, https://www.simg.de
+                                                  futás közben tölti le, csak nem kereskedelmi célra; a WHAM felmérés adatait is használja
+                                                  downloaded while running, non-commercial use only; it also uses data from the WHAM survey
+SDSS                      https://www.sdss.org    ezeken tanultak a neurális hálók, a képeik nincsenek a programban
+IPHAS DR2                 https://www.iphas.org   the neural networks were trained on these, their images are not in the program
+
+https://creativecommons.org/licenses/by-sa/4.0/
+https://creativecommons.org/licenses/by/4.0/
+https://creativecommons.org/licenses/by-nc-sa/4.0/

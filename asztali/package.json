@@ -1,0 +1,37 @@
+{
+  "name": "fitsfighter",
+  "productName": "FITSFighter",
+  "version": "0.1.0",
+  "description": "Asztrofotók összeadása és kidolgozása",
+  "author": "FITSFighter",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "mac": "electron-builder --mac --arm64 --publish never",
+    "win": "electron-builder --win --x64 --publish never",
+    "linux": "electron-builder --linux --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "hu.fitsfighter.app",
+    "directories": { "output": "kesz", "buildResources": "ikon" },
+    "files": ["main.js", "hid.js", "jelentes.js", "kapu.js", "munkamappa.js", "varakozas.html", "package.json"],
+    "extraResources": [
+      { "from": "motor/${os}-${arch}", "to": "motor" },
+      { "from": "../LICENSE", "to": "LICENSE.txt" },
+      { "from": "../fitsfighter/licencek/jogok.txt", "to": "COPYRIGHT.txt" },
+      { "from": "../fitsfighter/licencek/masok.txt", "to": "THIRD-PARTY.txt" }
+    ],
+    "electronLanguages": ["en", "hu", "de", "fr", "es"],
+    "artifactName": "FITSFighter-${version}-${os}-${arch}.${ext}",
+    "mac": { "target": ["dmg"], "minimumSystemVersion": "15.0", "category": "public.app-category.photography", "identity": "-", "hardenedRuntime": false, "gatekeeperAssess": false },
+    "win": { "target": ["nsis"], "signExecutable": false },
+    "nsis": { "oneClick": true, "perMachine": false, "deleteAppDataOnUninstall": false },
+    "linux": { "target": ["AppImage"], "category": "Graphics" }
+  }
+}

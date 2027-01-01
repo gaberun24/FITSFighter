@@ -1,0 +1,36 @@
+FITSFighter
+Copyright (C) 2026-2027 Hájas Gábor
+
+MAGYARUL
+
+Ez a program szabad szoftver: a Free Software Foundation által kiadott GNU General Public License 3-as, vagy (választásod szerint)
+bármely későbbi változata szerint továbbadhatod és átalakíthatod. A programot abban a reményben adom közre, hogy hasznos lesz, de
+MINDEN GARANCIA NÉLKÜL, az ELADHATÓSÁGRA vagy EGY ADOTT CÉLRA VALÓ ALKALMASSÁGRA vonatkozó hallgatólagos garancia nélkül is.
+A részletek a licenc teljes szövegében vannak (LICENSE). Ennek az angol szöveg a hivatalos változata.
+
+Kiegészítések a licenc 7. pontja szerint:
+
+1. Külön engedély. A programot össze szabad kapcsolni az ONNX Runtime könyvtárral és a Microsoft DirectML könyvtárral, és így
+   együtt továbbadni, akkor is, ha azokra más feltételek érvényesek. A program többi részére továbbra is a GPL vonatkozik.
+2. Név és logó. A FITSFighter név és logó használatára ez a licenc nem ad jogot. Az átalakított változatot jól láthatóan meg kell
+   különböztetni az eredetitől.
+
+A programmal készült képek azéi, aki készítette őket: rájuk ez a licenc nem vonatkozik.
+
+IN ENGLISH
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as
+published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details (LICENSE).
+
+Additional terms under section 7 of the GNU GPL version 3:
+
+1. Additional permission. If you modify this program, or any covered work, by linking or combining it with ONNX Runtime or with
+   Microsoft DirectML (or a modified version of either), containing parts covered by the terms of their licences, the licensor of
+   this program grants you additional permission to convey the resulting work.
+2. Name and logo. This licence grants no rights to use the name FITSFighter or its logo. Modified versions must be marked in a
+   reasonable way as different from the original.
+
+Images made with the program belong to whoever made them. This licence does not apply to them.
