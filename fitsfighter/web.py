@@ -1,5 +1,6 @@
 """Webszerver: az oldal, az adatok és a beállítások."""
 import ctypes
+import hashlib
 import io
 import json
 import os
@@ -21,7 +22,7 @@ from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
-from . import __version__, becsles, config, db, eszlelesek, felmeres, fitsio, gep, halo as halok, hibajelentes, ingest, kepfajl as fajtak, kevero, lepes, minta, objektumok, platesolve, preview, retegfajl, retegforras, sablonok, stilusok, szerkeszto, tarolo, telepules, vagas
+from . import __version__, becsles, config, db, eszlelesek, fajlok, felmeres, fenygorbe, fitsio, gep, halo as halok, hibajelentes, ingest, kepfajl as fajtak, kevero, kisbolygo, lepes, minta, mozgokep, objektumok, platesolve, preview, retegfajl, retegforras, sablonok, stilusok, szerkeszto, tarolo, telepules, vagas
 from .worker import WEAK, in_window, stack_memory
 
 HERE = Path(__file__).parent / "web"
@@ -202,14 +203,14 @@ class Place(BaseModel):
     alap: bool = False
 
 
-PAGES = ("index.html", "logo.svg", "nyelv.js", "app.js", "galeria.js", "eszleles.js", "beallitas.js", "hiba.js", "statisztika.js", "tejut.jpg", "csillagok.json", "kivitel.js", "szerkeszto.js", "kevero.js", "sugo.js", "egbolt.js", "tervezo.js", "style.css")
+PAGES = ("index.html", "logo.svg", "nyelv.js", "app.js", "galeria.js", "eszleles.js", "beallitas.js", "hiba.js", "statisztika.js", "kisbolygo.js", "fenygorbe.js", "tejut.jpg", "csillagok.json", "kivitel.js", "szerkeszto.js", "kevero.js", "sugo.js", "egbolt.js", "tervezo.js", "style.css")
 
 
 def create(cfg):
     app = FastAPI(title="FITSFighter", docs_url=None, redoc_url=None, openapi_url=None)
     local = threading.local()
     server = Server()
-    session, saving, sampling = szerkeszto.Session(), threading.Lock(), threading.Lock()
+    session, saving, sampling, filming, measured = szerkeszto.Session(), threading.Lock(), threading.Lock(), threading.Lock(), {}
     halok.CACHE, tarolo.FOLDER = str(cfg.cache / "_halo"), str(cfg.cache / "_reszek")
     gep.FILE = str(cfg.cache / "gep.json")
 
@@ -261,6 +262,42 @@ def create(cfg):
             return out
 
         return dict(**{k: w[k] for k in ("crval", "crpix", "cd")}, ivmp=scale, csillag=w["db"], hiba=w["rms"], objektumok=inside(objektumok.LIST), regiok=inside(objektumok.REGIOK))
+
+    def movers(p):
+        """A kisbolygókeresés állapota és eredménye, a mostani kép képpontjaiban."""
+        c, got = con(), kisbolygo.load(str(cfg.cache / p["slug"])) or {}
+        if p["csak_stack"] or p["kulso"] or not p["wcs_kep"] or not p["meret"]:
+            return None
+        w, fit = json.loads(p["wcs_kep"]), True
+        if not got:
+            fit = bool(kisbolygo.windows(kisbolygo.rows(c, p["id"]), platesolve.pixel_scale(json.loads(p["wcs"] or p["wcs_kep"]))))
+        ask = db.get(c, kisbolygo.key(p["id"]))
+        for q in got.get("talalt", []):
+            x, y, _ = platesolve.to_pixel(w, np.array([u[0] for u in q["ut"]]), np.array([u[1] for u in q["ut"]]))
+            q.update(hely=[[round(float(a), 1), round(float(b), 1)] for a, b in zip(x, y)], cim=kisbolygo.title(q) if q["ismert"] else None, biztos=bool(q["ismert"]) or q["jel"] >= kisbolygo.SURE)
+        return dict({k: v for k, v in got.items() if k not in ("verzio", "ablakok")}, ora=round(sum(q["ora"] for q in got.get("ablakok", [])), 1), lehet=fit, keres=ask in ("kert", "nevek"), filmez=ask == "film", regi=bool(got) and got.get("kesz_db") != p["kesz_db"])
+
+    def light(p):
+        """A fénygörbék állapota: mikor, mennyi csillag, és melyik változott. A görbék külön kérésre jönnek."""
+        if p["csak_stack"] or p["kulso"] or not p["wcs_kep"] or not p["meret"]:
+            return None
+        c, got = con(), fenygorbe.load(str(cfg.cache / p["slug"])) or {}
+        fit = bool(got) or bool(fenygorbe.sets(kisbolygo.rows(c, p["id"])))
+        for q in got.get("valtozo", []):
+            x, y, _ = platesolve.to_pixel(json.loads(p["wcs_kep"]), np.array([q["ra"]]), np.array([q["dec"]]))
+            q.update(x=round(float(x[0]), 1), y=round(float(y[0]), 1))
+        return dict({k: v for k, v in got.items() if k != "verzio"}, lehet=fit, keres=db.get(c, fenygorbe.key(p["id"])) is not None, regi=bool(got) and got.get("kesz_db") != p["kesz_db"])
+
+    def curves(p):
+        """A projekt megmért csillagai. Egyszerre egy tábla van a memóriában, mert egymás után több csillagra is kattintanak."""
+        path = cfg.cache / p["slug"] / "fenygorbe.npz"
+        try:
+            mark = (p["slug"], path.stat().st_mtime_ns)
+            if measured.get("jel") != mark:
+                measured.update(tabla=fenygorbe.Table.open(str(path.parent)), jel=mark)
+            return measured["tabla"]
+        except (OSError, KeyError, ValueError):
+            raise HTTPException(404, "Ehhez a projekthez még nincs megmérve a csillagok fénye")
 
     def summary():
         c, out = con(), []
@@ -328,7 +365,7 @@ def create(cfg):
         scopes = sorted({re.sub(r"\s*\S+_\S*$", "", r[0]).strip() or "Seestar" for r in c.execute("SELECT DISTINCT eszkoz FROM kepek WHERE projekt=? AND eszkoz>''", (p["id"],))})
         good = [[r[0], r[1]] for r in c.execute("SELECT exp, COUNT(*) FROM kepek WHERE projekt=? AND allapot='jo' GROUP BY exp ORDER BY exp DESC", (p["id"],))]
         return dict(ejszakak=list(nights.values()), jo_exp=good, kizarva=why, forras=ext["ut"] if ext else None, eg=sky(p),
-                    szerk=json.loads(p["szerk"]) if p["szerk"] else None, szerkesztheto=(cfg.cache / p["slug"] / "linearis.json").is_file(), ketsavos=dual(p), halok=[n for n in ("zaj", "nagyit", "csillag") if halok.available(n)], meres=extra(p, "meresek.json"), valtozas=extra(p, "valtozas.json"), vagas=vagas.suggest(str(cfg.cache / p["slug"])), tavcso=scopes, felmeres=bool((felmeres.state(cfg.cache / p["slug"]) or {}).get("van")),
+                    szerk=json.loads(p["szerk"]) if p["szerk"] else None, szerkesztheto=(cfg.cache / p["slug"] / "linearis.json").is_file(), ketsavos=dual(p), halok=[n for n in ("zaj", "nagyit", "csillag") if halok.available(n)], meres=extra(p, "meresek.json"), valtozas=extra(p, "valtozas.json"), kisbolygok=movers(p), fenygorbe=light(p), vagas=vagas.suggest(str(cfg.cache / p["slug"])), tavcso=scopes, felmeres=bool((felmeres.state(cfg.cache / p["slug"]) or {}).get("van")),
                     valtozatok=[dict(id=r["id"], nev=r["nev"], beallitas=json.loads(r["beallitas"])) for r in c.execute("SELECT * FROM valtozatok WHERE projekt=? ORDER BY ido", (p["id"],))])
 
     @app.exception_handler(Exception)
@@ -473,6 +510,51 @@ def create(cfg):
         c.execute("UPDATE projektek SET indul=1, hiba=NULL, sor=(SELECT MIN(sor) FROM projektek)-1 WHERE id=?", (p["id"],))
         db.log(c, f"{p['nev']}: a feldolgozás elindítva", p["id"])
         return dict(ok=True)
+
+    @app.post("/api/projekt/{slug}/kisbolygok", dependencies=[Depends(ours)])
+    def kisbolygok(slug: str, mit: Literal["kert", "nevek", "film"] = "kert"):
+        """Keresés indítása, vagy csak a nevek újbóli lekérése, vagy a videók elkészítése. A feldolgozó végzi el."""
+        p, c = project(slug), con()
+        if p["csak_stack"] or p["kulso"] or not p["kesz_db"] or not p["wcs_kep"]:
+            raise HTTPException(409, "Előbb össze kell adni a nyers képeket, és meg kell találni, hová néz a kép.")
+        db.put(c, kisbolygo.key(p["id"]), mit)
+        return dict(ok=True)
+
+    @app.delete("/api/projekt/{slug}/kisbolygok", dependencies=[Depends(ours)])
+    def kisbolygok_megse(slug: str):
+        con().execute("DELETE FROM ertekek WHERE kulcs=?", (kisbolygo.key(project(slug)["id"]),))
+        return dict(ok=True)
+
+    @app.post("/api/projekt/{slug}/fenygorbe", dependencies=[Depends(ours)])
+    def csillagfeny_meres(slug: str):
+        """A csillagok fényének mérése a nyers képeken. A feldolgozó végzi el."""
+        p, c = project(slug), con()
+        if p["csak_stack"] or p["kulso"] or not p["kesz_db"] or not p["wcs_kep"]:
+            raise HTTPException(409, "Előbb össze kell adni a nyers képeket, és meg kell találni, hová néz a kép.")
+        db.put(c, fenygorbe.key(p["id"]), "kert")
+        return dict(ok=True)
+
+    @app.delete("/api/projekt/{slug}/fenygorbe", dependencies=[Depends(ours)])
+    def csillagfeny_megse(slug: str):
+        con().execute("DELETE FROM ertekek WHERE kulcs=?", (fenygorbe.key(project(slug)["id"]),))
+        return dict(ok=True)
+
+    @app.get("/api/projekt/{slug}/fenygorbe")
+    def megmert_csillagok(slug: str):
+        """Melyik csillagra lehet kattintani: [sorszám, x, y, magnitúdó] a mostani kép képpontjaiban. A beégett csillagnak nincs magnitúdója."""
+        p = project(slug)
+        tab = curves(p)
+        x, y, ok = platesolve.to_pixel(json.loads(p["wcs_kep"]), tab.ra, tab.dec)
+        return dict(csillag=[[i, round(float(x[i]), 1), round(float(y[i]), 1), round(float(tab.mag[i]), 1) if np.isfinite(tab.mag[i]) else None] for i in np.nonzero(ok & (np.isfinite(tab.mag) | tab.beegett))[0].tolist()])
+
+    @app.get("/api/projekt/{slug}/fenygorbe/{n}")
+    def egy_fenygorbe(slug: str, n: int, perc: Annotated[int, Query(ge=-1, le=60)] = -1):
+        """Egy csillag görbéje. perc: ennyi perc átlaga egy pont; 0: minden kép külön; -1: a program választ."""
+        tab = curves(project(slug))
+        if not 0 <= n < len(tab.mag) or not np.isfinite(tab.mag[n]):
+            raise HTTPException(404, "Nincs ilyen csillag")
+        m = tab.minutes(n) if perc < 0 else perc
+        return dict(n=n, ra=float(tab.ra[n]), dec=float(tab.dec[n]), mag=round(float(tab.mag[n]), 2), perc=m, kozel=bool(tab.kozel[n]), napok=[str(q) for q in tab.napok], **tab.curve(n, m))
 
     @app.get("/api/statisztika")
     def statisztika():
@@ -780,6 +862,28 @@ def create(cfg):
             keep = [(k, v) for k, v in head.items() if k not in ("SIMPLE", "BITPIX", "FILTER") and not k.startswith("NAXIS")]
             fitsio.write(str(out), img[0] if sav == "ha" else 0.6 * img[1] + 0.4 * img[2], [("FILTER", "Ha" if sav == "ha" else "OIII"), *keep])
         return FileResponse(out, filename=f"{p['slug']}-{sav}.fit", media_type="application/fits")
+
+    @app.get("/letoltes/{slug}/kisbolygo-{n}.mp4")
+    def kisbolygo_film(slug: str, n: int, felirat: Annotated[str, Query(max_length=80)] = "", nyelv: Literal["hu", "en", "de", "fr", "es"] = "hu", perc: Annotated[int, Query(ge=-900, le=900)] = 0):
+        """Videó egy megtalált kisbolygóról. felirat: a címe; perc: a helyi idő eltérése a világidőtől, ezt a böngésző tudja."""
+        p = project(slug)
+        folder, found = cfg.cache / p["slug"], (kisbolygo.load(str(cfg.cache / p["slug"])) or {}).get("talalt", [])
+        q = found[n] if 0 <= n < len(found) else {}
+        src = folder / q["film"]["fajl"] if q.get("film") else None
+        if not src or not src.is_file():
+            raise HTTPException(404, "Ehhez még nincs videó")
+        name = kisbolygo.title(q) if q["ismert"] else "mozgo-egitest"
+        out = cfg.cache / "_film"
+        with filming:  # a felirat és a nyelv a megnyitáskor derül ki, ezért itt készül el, és egy ideig megmarad
+            path = out / (hashlib.sha1(json.dumps([str(src), src.stat().st_mtime_ns, felirat, nyelv, perc, mozgokep.VERSION]).encode()).hexdigest() + ".mp4")
+            if not path.is_file():
+                out.mkdir(parents=True, exist_ok=True)
+                for f in sorted(out.glob("*.mp4"), key=lambda f: f.stat().st_mtime)[:-11]:
+                    fajlok.remove(f)
+                tmp = out / "keszul.tmp.mp4"
+                mozgokep.film(str(src), str(tmp), felirat or name, nyelv, perc)
+                fajlok.replace(tmp, path)
+        return FileResponse(path, filename=f"{p['slug']}-{ingest.slugify(name, ingest.NO_FILTER)}.mp4", media_type="video/mp4")
 
     def check(look):
         if look.feher <= look.fekete:

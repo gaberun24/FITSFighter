@@ -77,6 +77,24 @@ Die Vorgaben passen für die meisten Bilder. Sieh hier nach, wenn dir etwas nich
 - [[Üstökös mód]]: addiert den bewegten Kometen und die Sterne getrennt.
 Nach einer Änderung startest du mit [[Újraszámolás]]. Das bisherige Bild bleibt so lange erhalten.
 
+## Asteroiden im Bild
+
+Unten auf der Stacking-Seite durchsucht die Schaltfläche [[Kisbolygók keresése]] die Rohbilder nach allem, was sich zwischen den Sternen bewegt hat. Sie findet auch Objekte, die im fertigen Bild nicht zu sehen sind, weil ihre Bewegung sie verschmiert.
+
+- Nötig ist eine Serie von mindestens 40 Minuten in einer Nacht, mehrere Stunden sind viel besser.
+- Der Name kommt aus einer öffentlichen Liste, dafür ist Internet nötig. Dein Beobachtungsort wird nicht gesendet.
+- Ohne Namen ist es noch keine Entdeckung: Meist ist es ein Bildfehler.
+- Zu jedem Fund gibt es auch ein Video, auf dem man die Bewegung sieht. [[Videó letöltése]] liefert eine MP4-Datei, die auch Handys und soziale Netzwerke abspielen.
+
+## Lichtkurven
+
+Unten auf der Stacking-Seite misst die Schaltfläche [[Csillagok fényének mérése]] jeden Stern auf jedem Rohbild. Schalte danach auf der Bearbeitungsseite [[Fénygörbe]] ein und klicke im Bild auf einen beliebigen Stern.
+
+- Oben ist der Stern, darunter in Grau seine Nachbarn. Bewegen sie sich genauso, hat sich der Himmel verändert, nicht der Stern.
+- Sterne mit gelbem Kreis haben sich wirklich verändert. Bei hellen Sternen sind dafür etwa 6% nötig, bei schwächeren 12-30%.
+- Ein ausgebrannter Stern lässt sich nicht messen. Für einen hellen Veränderlichen belichte kürzer.
+- Die Schaltfläche [[Táblázat mentése]] liefert eine CSV-Datei, die auch andere Programme öffnen.
+
 # stilus | Stil und Vorlage | Vorlage Start Galaxie Nebel Haufen empfohlen
 Ein Klick stellt hier alle Schritte ein. Die Vorlage wählt das Programm passend zum Objekt. Hat es sich geirrt, wähle unter [[Mi van a képen?]] die richtige.
 Die Stile darunter geben demselben Bild eine andere Stimmung. Gefällt dir deine eigene Einstellung, hebst du sie mit [[Saját stílus]] auf.

@@ -123,6 +123,12 @@ def _tidy(h):
             h["RA"], h["DEC"] = ra, dec
     if not num("XPIXSZ") and num("PIXSIZE1"):
         h["XPIXSZ"] = h["PIXSIZE1"]
+    if str(h.get("INSTRUME", "")).lower().startswith("stellina"):  # ezredmásodpercben írja a záridőt, és saját szavakat használ
+        if num("EXPOSURE") and not num("EXPTIME"):
+            h["EXPTIME"] = h["EXPOSURE"] / 1000
+        for own, usual in (("PIXSZ", "XPIXSZ"), ("FOCAL", "FOCALLEN"), ("TEMP", "CCD-TEMP")):
+            if num(own) and not num(usual):
+                h[usual] = h[own]
     return h
 
 

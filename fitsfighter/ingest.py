@@ -158,7 +158,7 @@ def erase(con, pid):
     """A projekt minden adata, a sorszámához kötött feljegyzésekkel együtt: a sorszámát egy későbbi projekt megkaphatja."""
     discard(con, pid)
     con.execute("DELETE FROM ertekek WHERE kulcs IN (SELECT 'probal:' || id FROM adagok WHERE projekt=?)", (pid,))
-    for name in ("mester", "mag", "minta", "erzekenyseg"):
+    for name in ("mester", "mag", "minta", "erzekenyseg", "kisbolygo", "fenygorbe", "kiadas"):
         con.execute("DELETE FROM ertekek WHERE kulcs=? OR kulcs LIKE ?", (f"{name}:{pid}", f"{name}:{pid}:%"))
     for table in ("adagok", "valtozatok", "eszlelesek", "naplo"):
         con.execute(f"DELETE FROM {table} WHERE projekt=?", (pid,))

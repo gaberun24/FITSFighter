@@ -39,8 +39,8 @@ def _quench(out, twins, strip=512):
 
 
 def cool(cfa):
-    """A nyers kép a forró pixelek nélkül, csak a csillagkereséshez. Sötétkép híján ezek is pontnak látszanának, és mivel minden képen ugyanott vannak,
-    az illesztés rájuk állna a csillagok helyett."""
+    """A nyers kép a forró pixelek nélkül, a csillagkereséshez és az összeadáshoz. Sötétkép híján ezek is pontnak látszanának, és mivel minden képen
+    ugyanott vannak, az illesztés rájuk állna a csillagok helyett. A csillagok közepéhez nem nyúl: a fényük mindig átterjed a közvetlen szomszédokra is."""
     out = cfa.copy()
     if _quench(out, False) > WARM * cfa.size / 1e6:
         for _ in range(4):  # a sűrűn álló forró pixelek rétegenként fogynak el

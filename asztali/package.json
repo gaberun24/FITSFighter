@@ -1,7 +1,7 @@
 {
   "name": "fitsfighter",
   "productName": "FITSFighter",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Asztrofotók összeadása és kidolgozása",
   "author": "FITSFighter",
   "private": true,

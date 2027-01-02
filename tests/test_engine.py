@@ -62,7 +62,7 @@ def _frames(n, bad):
     fr = []
     for i in range(n):
         cfa, H = synth.frame(s, SMALL, rot=np.radians(i * 0.4), shift=r.uniform(-6, 6, 2), seed=i, trail=bad and i == 7, hot=30 if bad else 0)
-        fr.append(prep(stack.fix_hot_pixels(cfa, 500, 25), H))
+        fr.append(prep(stars.cool(cfa), H))
     return fr
 
 

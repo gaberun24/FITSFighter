@@ -77,6 +77,24 @@ Les valeurs par défaut conviennent à la plupart des images. Regarde ici si que
 - [[Üstökös mód]] : additionne séparément la comète en mouvement et les étoiles.
 Après un changement, lance [[Újraszámolás]]. L’image actuelle est conservée en attendant.
 
+## Des astéroïdes sur l’image
+
+En bas de la page d’empilement, le bouton [[Kisbolygók keresése]] examine les images brutes et cherche ce qui a bougé entre les étoiles. Il peut trouver des objets invisibles sur l’image finale, où leur mouvement les étale.
+
+- Il faut une série d’au moins 40 minutes dans la même nuit, plusieurs heures valent bien mieux.
+- Le nom vient d’une liste publique, ce qui demande une connexion internet. Ton lieu d’observation n’est pas envoyé.
+- Sans nom, ce n’est pas encore une découverte : le plus souvent, c’est un défaut d’image.
+- Chaque objet trouvé a aussi sa vidéo, où on le voit se déplacer. [[Videó letöltése]] donne un fichier MP4, lisible sur les téléphones et les réseaux sociaux.
+
+## Courbes de lumière
+
+En bas de la page d’empilement, le bouton [[Csillagok fényének mérése]] mesure chaque étoile sur chaque image brute. Active ensuite [[Fénygörbe]] sur la page de retouche et clique sur n’importe quelle étoile de l’image.
+
+- L’étoile est en haut, ses voisines en gris dessous. Si elles bougent de la même façon, c’est le ciel qui a changé, pas l’étoile.
+- Les étoiles entourées de jaune ont vraiment varié. Il faut environ 6 % pour une étoile brillante, 12 à 30 % pour une plus faible.
+- Une étoile saturée n’est pas mesurable. Pour une variable brillante, choisis une pose plus courte.
+- Le bouton [[Táblázat mentése]] donne un fichier CSV que d’autres programmes savent ouvrir.
+
 # stilus | Style et modèle | modèle départ galaxie nébuleuse amas recommandé
 Ici, un seul clic règle toutes les étapes. Le programme choisit le modèle selon la cible. S’il s’est trompé, prends le bon sous [[Mi van a képen?]].
 Les styles en dessous donnent une autre ambiance à la même image. Si tes propres réglages te plaisent, garde-les avec [[Saját stílus]].

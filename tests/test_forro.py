@@ -67,3 +67,31 @@ def test_teljes_stackeles_meleg_erzekelovel(env):
     img = master(env, slug)[1][1]
     found = stars.detect((img * 60000).astype(np.float32))[0]
     assert len(found) > 40 and 2 < stars.typical_fwhm(found) < 4
+
+
+def light(img, xy, r=4):
+    """A csillagok fénye a saját hátterükhöz képest."""
+    yy, xx = np.mgrid[-8:9, -8:9]
+    d, out = np.hypot(xx, yy), []
+    for x, y in np.round(xy).astype(int):
+        q = img[y - 8:y + 9, x - 8:x + 9].astype(float)
+        out.append((q - np.median(q[d > 6]))[d <= r].sum())
+    return np.array(out)
+
+
+@pytest.mark.parametrize("fwhm", (1.6, 2.2, 2.9, 4.0))
+@pytest.mark.parametrize("pattern", ("GRBG", "MONO"))
+def test_a_csillagok_fenye_megmarad(fwhm, pattern):
+    """Az összeadás előtti szűrő korábban a közepes csillagok közepét is lecsípte; a valódi képeken a fényük 5-10%-a veszett el."""
+    sky = synth.sky(200, SIZE, seed=4)
+    sky = sky[0], np.linspace(2e3, 9e4, 200), sky[2]
+    cfa, H = synth.frame(sky, SIZE, fwhm=fwhm, pattern=pattern)
+    at = align.apply(np.linalg.inv(H), sky[0])
+    at = at[(at > 12).all(1) & (at[:, 0] < SIZE[1] - 13) & (at[:, 1] < SIZE[0] - 13)]
+    before, after = light(cfa, at), light(stars.cool(cfa), at)
+    assert len(at) > 60 and np.median(np.abs(1 - after / before)) == 0 and (after / before < .97).mean() < .02
+    hot = warm(cfa, 1500)  # meleg érzékelőn a forró képpontok eltűnnek, a csillagok itt is megmaradnak
+    fixed = stars.cool(hot)
+    lone = hot.astype(int) - cfa > 3000
+    assert (np.abs(fixed.astype(int) - cfa)[lone] < 1500).mean() > .9
+    assert (light(fixed, at) / before < .9).mean() < .04

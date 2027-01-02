@@ -1,5 +1,6 @@
 """A feldolgozó: egyszerre egy adagon dolgozik, és minden kész adag után menti az állapotot."""
 import errno
+import glob
 import hashlib
 import json
 import os
@@ -8,13 +9,14 @@ import signal
 import sys
 import time
 import traceback
-from collections import defaultdict
+from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 import cv2
 import numpy as np
 
-from . import align, config, db, eszlelesek, fajlok, felmeres, fitsio, gep, halo, hibajelentes, ingest, kalibracio, katalogus, kepfajl, mentes, meresek, mintazat, platesolve, preview, stack, stars, stilusok, szerkeszto, szurok, tarolo, ustokos, valtozas
+from . import align, config, db, eszlelesek, fajlok, felmeres, fenygorbe, fitsio, gep, halo, hibajelentes, ingest, kalibracio, katalogus, kepfajl, kisbolygo, mentes, meresek, mintazat, mozgokep, platesolve, preview, stack, stars, stilusok, szerkeszto, szurok, tarolo, ustokos, valtozas
 
 CELL = 64
 
@@ -101,6 +103,7 @@ class Worker:
         self.retry = {}
         self.debt = 0.0
         self.job = None
+        self.fresh = None  # a most elkészült mesterkép: (fájl, tartalom), amíg a kiadása el nem viszi
         self.sky = None
         self.redo = set()
         self.calib = kalibracio.Library(self.con, str(cfg.raw), os.path.join(cfg.data, "kalibracio"))
@@ -208,13 +211,13 @@ class Worker:
                     db.log(self.con, f"{p['nev']}: hiba. {text}", p["id"])
                 self.retry[p["id"]] = time.time() + 300
             finally:
-                self.job = None
+                self.job = self.fresh = None
         self.state("üresjárat")
         return False
 
     def work(self, p):
         if p["csak_stack"]:
-            return self.external(p) or self.survey(p)
+            return self.external(p) or self.survey(p) or self.redraw(p)
         if stack_memory(p["meret"], p["drizzle"], p["kesz_gen"] and self.published_scale(p)) > self.cfg.memory:
             raise RuntimeError("Ekkora képhez a drizzle nem fér el a memóriában, kapcsold ki")
         self.plan(p)
@@ -232,8 +235,9 @@ class Worker:
                 db.put(self.con, key, tries)  # rendes hiba vagy szünet, nem összeomlás
                 raise
             self.con.execute("DELETE FROM ertekek WHERE kulcs=?", (key,))
+        if self.release(p) or todo:
             return True
-        return self.rerank(p) or self.regroup(p) or self.pattern_ready(p) or self.locate_old(p) or self.measures(p) or self.survey(p)
+        return self.rerank(p) or self.regroup(p) or self.pattern_ready(p) or self.locate_old(p) or self.hunt(p) or self.brightness(p) or self.measures(p) or self.survey(p) or self.redraw(p)
 
     def regroup(self, p):
         """Ki- vagy bekapcsolt észlelések után a mesterkép a kész éjszakák összegéből áll össze újra, a nyers képekhez nem nyúl."""
@@ -264,11 +268,10 @@ class Worker:
         name = f"mester-{int(time.time() * 1000)}.bin"
         stack.save_part(os.path.join(d, name), master)
         db.put(self.con, key, {**{k: v for k, v in info.items() if k != "szinek"}, "fajl": name, "adagok": want, **({"szinek": roles} if roles else {})})
-        self.publish(p, master)
         if info["fajl"]:
             self.remove(d, info["fajl"])
-        self.styles(p)
-        db.log(self.con, f"{p['nev']}: a mesterkép a bekapcsolt észlelésekből újra összeállt", p["id"])
+        self.fresh, master = (name, master), None
+        self.release(p, "a mesterkép a bekapcsolt észlelésekből újra összeállt")
         return True
 
     def measures(self, p):
@@ -328,6 +331,238 @@ class Worker:
             db.log(self.con, f"{p['nev']}: a képen {got['hatar']:.1f} magnitúdóig látszanak csillagok".replace(".", ","), p["id"])
         self.con.execute("UPDATE projektek SET frissitve=? WHERE id=?", (max(time.time(), int(p["frissitve"] or 0) + 1), p["id"]))
         return True
+
+    def hunt(self, p):
+        """Kisbolygók keresése a nyers képeken; csak akkor, ha a felhasználó kérte."""
+        key = kisbolygo.key(p["id"])
+        ask = db.get(self.con, key)
+        if not ask:
+            return False
+        self.job = dict(projekt=p["slug"], nev=p["nev"], adag=0, adagok=0)
+        self.checked = 0
+        folder = os.path.join(self.cfg.cache, p["slug"])
+
+        def tick(share, phase=kisbolygo.PHASE):
+            if db.get(self.con, key) is None:
+                raise kisbolygo.Cancelled
+            self.tick(phase, round(100 * share), 100)
+
+        old = kisbolygo.load(folder)
+        if ask != "kert" and not (old and old.get("talalt")):  # közben törölték vagy új keresés kell
+            self.con.execute("DELETE FROM ertekek WHERE kulcs=?", (key,))
+            return False
+        try:
+            if ask == "nevek":
+                out = kisbolygo.rename(old)
+            elif ask == "film":
+                out = self.films(p, old, lambda share: tick(share, mozgokep.PHASE))
+            else:
+                out = dict(self.asteroids(p, tick), kesz_db=p["kesz_db"])
+        except (kisbolygo.Cancelled, stack.Stopped) as e:
+            if isinstance(e, stack.Stopped):  # szünet vagy kilépés után elölről kezdi
+                raise
+            return True
+        except Exception as e:
+            if self.gone(p["slug"]):
+                return True
+            text = self.excuse(e, "kisbolygókereső", "A videó nem készült el" if ask == "film" else "A keresés nem sikerült")
+            out = dict(old, filmhiba=text) if ask == "film" else dict(hiba=text, kesz_db=p["kesz_db"])
+        kisbolygo.save(folder, out)
+        for f in glob.glob(os.path.join(glob.escape(folder), "kisbolygo-*.npz")) if ask == "kert" else ():  # az előző keresés videói
+            fajlok.remove(f)
+        if ask == "kert" and out.get("talalt"):  # az eredmény már látszik, közben készülnek a videók
+            db.put(self.con, key, "film")
+        else:
+            self.con.execute("DELETE FROM ertekek WHERE kulcs=?", (key,))
+        if ask == "film":
+            pass
+        elif out.get("talalt"):
+            names = ", ".join(kisbolygo.title(q) for q in out["talalt"][:4] if q["ismert"])
+            db.log(self.con, f"{p['nev']}: {len(out['talalt'])} mozgó égitest a képeken" + (f": {names}" if names else ""), p["id"])
+        elif "hiba" not in out:
+            db.log(self.con, f"{p['nev']}: nem találtam mozgó égitestet", p["id"])
+        self.con.execute("UPDATE projektek SET frissitve=? WHERE id=?", (max(time.time(), int(p["frissitve"] or 0) + 1), p["id"]))
+        return True
+
+    def excuse(self, e, where, default):
+        """Mit írjon ki a felület, ha egy kérésre indított munka nem sikerült. A váratlan hiba a hibajelentésbe is bekerül."""
+        if isinstance(e, OSError) and e.errno in (errno.ENOSPC, errno.EDQUOT):
+            return "Betelt a tárhely"
+        if type(e) is RuntimeError:
+            return str(e)
+        traceback.print_exc(file=sys.stderr)
+        hibajelentes.remember(self.con, where, e)
+        return default
+
+    def raw_frames(self, rows):
+        """A nyers képek sorban, a kalibráló képekkel javítva: (sor, kép). Ami nem olvasható, ott a kép None."""
+        files = stack.reader([self.path(r["ut"]) for r in rows], 4)
+        for r in rows:
+            try:
+                cfa = next(files)[1].result()[1]
+            except (kepfajl.FitsError, FileNotFoundError):
+                yield r, None
+                continue
+            self.throttle(cfa.nbytes)
+            yield r, kalibracio.apply(cfa, self.calib.frames(r, self.tick)) if self.calib.signature(r) else cfa
+
+    def films(self, p, old, tick):
+        """Videó minden megtalált égitestről, a nyers képek kivágásaiból."""
+        rows, folder = kisbolygo.rows(self.con, p["id"]), os.path.join(self.cfg.cache, p["slug"])
+        plan = [(items, mozgokep.lots(rows, items)) for items in mozgokep.groups(old["talalt"])]
+        todo, done, seen = max(sum(len(lot) for _, lots in plan for lot in lots), 1), 0, 0
+        out = dict({k: v for k, v in old.items() if k != "filmhiba"}, talalt=[{k: v for k, v in q.items() if k != "film"} for q in old["talalt"]])
+        for items, lots in plan:
+            if not lots:
+                continue
+            fwhm = float(np.median([r["fwhm"] or 3 for lot in lots for r in lot]))
+            grid = kisbolygo.Grid(json.loads(p["wcs"]), json.loads(p["wcs_kep"]), json.loads(p["meret"]), self.published_scale(p), fwhm, step=1)
+            scenes, frames = [mozgokep.Scene(grid, q, fwhm) for q in items], self.raw_frames([r for lot in lots for r in lot])
+            for lot in lots:
+                for _ in lot:
+                    r, cfa = next(frames)
+                    done += 1
+                    tick(.95 * done / todo)
+                    if cfa is not None:
+                        seen += 1
+                        for s in scenes:
+                            s.add(cfa, r)
+                for s in scenes:
+                    s.close(float(np.mean([kisbolygo.hours(r) for r in lot])))
+            for q, s in zip(items, scenes):
+                i = next(i for i, v in enumerate(old["talalt"]) if v is q)
+                made = s.save(os.path.join(folder, f"kisbolygo-{i}.npz"))
+                if made:
+                    out["talalt"][i]["film"] = dict(made, kesz=int(time.time()))
+        if not seen:
+            raise RuntimeError("A nyers képek nem érhetők el, ezért nem tudok videót készíteni")
+        if not any(q.get("film") for q in out["talalt"]):
+            raise RuntimeError("Ehhez a részhez kevés a felvétel, ezért nem lett videó")
+        return out
+
+    def asteroids(self, p, tick):
+        rows = kisbolygo.rows(self.con, p["id"])
+        if not p["wcs"] or not p["wcs_kep"]:
+            raise RuntimeError("Előbb meg kell találni, hová néz a kép az égen")
+        wcs, image, size = json.loads(p["wcs"]), json.loads(p["wcs_kep"]), json.loads(p["meret"])
+        grid = kisbolygo.Grid(wcs, image, size, self.published_scale(p), float(np.median([r["fwhm"] or 3 for r in rows])) if rows else 3.0)
+        plan = kisbolygo.windows(rows, platesolve.pixel_scale(wcs), self.cfg.memory, grid.size[0] * grid.size[1])
+        if not plan:
+            raise RuntimeError(kisbolygo.TOO_SHORT)
+        cat = None
+        ra, dec = (float(q) for q in platesolve.to_sky(grid.wcs, grid.size[0] / 2, grid.size[1] / 2))
+        radius = np.hypot(*grid.size) / 2 * grid.arcsec / 3600
+        if self.tycho():
+            cat = self.sky.cone(ra, dec, radius, self.year(rows[0]["ido"]))
+        todo, done, lost, found, rest, limits, seen, named, share = sum(len(r) for w in plan for r in w), 0, 0, [], 0, [], [], True, 0
+        for n, lots in enumerate(plan):
+            flat, light, t = [r for lot in lots for r in lot], [], []
+            source = self.raw_frames(flat)
+            for lot in lots:
+                frames = []
+                for _ in lot:
+                    done += 1
+                    tick(.75 * done / todo + .25 * n / len(plan))
+                    r, cfa = next(source)
+                    if cfa is None:
+                        lost += 1
+                        continue
+                    frames.append(grid.bring(stars.cool(cfa), r, np.array(json.loads(r["h"]))))
+                if frames:
+                    light.append(kisbolygo.combine(frames))
+                    t.append(float(np.mean([kisbolygo.hours(r) for r in lot])))
+            if len(light) < 6:
+                continue
+            base = .75 * done / todo + .25 * n / len(plan)
+            field = kisbolygo.Field(grid, light, t)
+            del light
+            listed = kisbolygo.known(ra, dec, radius + .05, field.mid)
+            got = field.find(lambda a, b: tick(base + .25 * a / max(b, 1) / len(plan)))
+            got, more = kisbolygo.name(field, got, listed or [])
+            zero = field.zero(cat)
+            found += [kisbolygo.result(field, q, flat[0]["ejszaka"], zero) for q in got]
+            rest, named = max(rest, more), named and listed is not None
+            seen.append(dict(ido=round(field.mid, 4), ra=round(ra, 4), dec=round(dec, 4), sugar=round(radius + .05, 3), ora=round(float(field.t[-1] - field.t[0]), 2)))
+            share = max(share, field.share)
+            limits += [field.limit(zero)] if zero is not None else []
+        if not seen:
+            raise RuntimeError("A nyers képek nem érhetők el, ezért nem tudok keresni" if lost else kisbolygo.TOO_SHORT)
+        return dict(talalt=kisbolygo.merge(found), halvany=rest, nevek=named, resz=round(share, 2), ablakok=seen, hatar=round(float(np.median(limits)), 1) if limits else None)
+
+    def brightness(self, p):
+        """Minden csillag fényének mérése a nyers képeken, a fénygörbékhez; csak akkor, ha a felhasználó kérte."""
+        key = fenygorbe.key(p["id"])
+        if not db.get(self.con, key):
+            return False
+        self.job = dict(projekt=p["slug"], nev=p["nev"], adag=0, adagok=0)
+        self.checked = 0
+        folder = os.path.join(self.cfg.cache, p["slug"])
+
+        def tick(share):
+            if db.get(self.con, key) is None:
+                raise fenygorbe.Cancelled
+            self.tick(fenygorbe.PHASE, round(100 * share), 100)
+
+        try:
+            table, out = self.photometry(p, folder, tick)
+            table.save(folder)
+        except fenygorbe.Cancelled:
+            return True
+        except stack.Stopped:
+            raise
+        except Exception as e:
+            if self.gone(p["slug"]):
+                return True
+            out = dict(hiba=self.excuse(e, "fénygörbe", "A mérés nem sikerült"))
+        fenygorbe.save(folder, dict(out, kesz_db=p["kesz_db"], mikor=int(time.time())))
+        self.con.execute("DELETE FROM ertekek WHERE kulcs=?", (key,))
+        if "hiba" not in out:
+            db.log(self.con, f"{p['nev']}: {out['csillag']} csillag fényét mértem meg {out['kep']} képen" + (f", változó lehet: {len(out['valtozo'])}" if out["valtozo"] else ""), p["id"])
+        self.con.execute("UPDATE projektek SET frissitve=? WHERE id=?", (max(time.time(), int(p["frissitve"] or 0) + 1), p["id"]))
+        return True
+
+    def photometry(self, p, folder, tick):
+        rows = kisbolygo.rows(self.con, p["id"])
+        if not p["wcs"] or not p["wcs_kep"]:
+            raise RuntimeError("Előbb meg kell találni, hová néz a kép az égen")
+        sets = fenygorbe.sets(rows)
+        if not sets:
+            raise RuntimeError(fenygorbe.FEW)
+        rows = sorted((r for s in sets for r in s), key=kisbolygo.hours)
+        wcs, fwhm = json.loads(p["wcs"]), float(np.median([r["fwhm"] or 3 for r in sets[0]]))
+        grid = kisbolygo.Grid(wcs, json.loads(p["wcs_kep"]), json.loads(p["meret"]), self.published_scale(p), fwhm, step=1)
+        try:
+            xy = fenygorbe.find(szerkeszto.decode(*szerkeszto.load_linear(folder))[0], grid, fwhm)
+        except FileNotFoundError:
+            raise RuntimeError("Előbb el kell készülnie az összeadott képnek")
+        got, done, seen = [], 0, 0
+        for mine in sets:
+            meter = fenygorbe.Meter(xy, float(np.median([r["fwhm"] or 3 for r in mine])))
+            light, size = [], None
+            with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+                waiting = deque()
+                for r, cfa in self.raw_frames(mine):
+                    done += 1
+                    tick(.97 * done / len(rows))
+                    if cfa is not None:
+                        size = cfa.shape[1::-1]
+                        waiting.append((r, pool.submit(meter.measure, cfa, r)))
+                    if len(waiting) > 6:
+                        q, job = waiting.popleft()
+                        light.append((q, *job.result()))
+                light += [(q, *job.result()) for q, job in waiting]
+            seen += len(light)
+            if len(light) >= fenygorbe.LEAST:
+                made = fenygorbe.even(*(np.stack([q[k] for q in light]) for k in (1, 2, 3)), size)
+                if made:
+                    got.append(([q[0] for q in light], made))
+        if not got:
+            raise RuntimeError("Kevés a jól mérhető csillag, ezért nem tudok görbét készíteni" if seen else "A nyers képek nem érhetők el, ezért nem tudok mérni")
+        ra, dec = platesolve.to_sky(wcs, xy[:, 0], xy[:, 1])
+        x, y = xy.mean(0)
+        mid = [float(q) for q in platesolve.to_sky(wcs, x, y)]
+        cat = self.sky.cone(*mid, float(np.hypot(*(xy - (x, y)).T).max()) * platesolve.pixel_scale(wcs) / 3600 + .05, self.year(rows[0]["ido"])) if self.tycho() else []
+        return fenygorbe.finish(got, ra, dec, cat, fwhm * platesolve.pixel_scale(wcs) / 3600)
 
     def survey(self, p):
         """Az égboltfelmérés képe a projekt helyéről, a háttér kiegyenlítéséhez. Projektenként egyszer, internet kell hozzá."""
@@ -505,7 +740,8 @@ class Worker:
         self.job = dict(projekt=p["slug"], nev=p["nev"], adag=0, adagok=0)
         self.checked = 0
         self.tick("előnézet és égi koordináták")
-        self.publish(p, stack.load_part(os.path.join(self.folder(p["slug"]), info["fajl"])))
+        self.publish(p)
+        db.put(self.con, f"kiadas:{p['id']}", dict(kep=info["fajl"], rajz=1))
         return True
 
     @staticmethod
@@ -697,7 +933,8 @@ class Worker:
             if mark is None and b["minta"] == "ujra":
                 mark = "nincs"  # a második körben sem volt meg minden záridőhöz: ne kerüljön újra és újra sorra
             self.con.execute("UPDATE adagok SET minta=? WHERE id=?", (mark, b["id"]))
-            load = [(r, stack.fix_hot_pixels(c, r["hatter"], r["zaj"], mono)) for r, c in load]
+            for i, (r, c) in enumerate(load):  # egyenként cserélve, hogy egyszerre ne kelljen kétszer annyi memória
+                load[i] = r, stars.cool(c)
             frames = []
             for r, cfa in load:
                 r["suly"] = self.weight(p, cat, r)
@@ -861,24 +1098,93 @@ class Worker:
         gone = set(((info or {}).get("ustokos") or {}).values()) - set(tail.values())
         for f in ({b["fajl"], old, old2, info["fajl"] if info else None} | gone) - {None, name, mname}:
             self.remove(d, f)
-        rest = self.con.execute("SELECT COUNT(*) FROM adagok WHERE projekt=? AND allapot='var'", (p["id"],)).fetchone()[0]
         db.log(self.con, f"{p['nev']}: {no}. adag kész a {total} adagból, {count} képből {used} a stackben", p["id"])
-        if have and (p["kesz_gen"] in (0, gen) or rest == 0):
-            self.publish(p, master)
-        elif not have:
+        if have:
+            self.fresh = mname, master  # a kiadása már a nyers képek nélkül, külön lépésben jön
+        else:
             self.con.execute("UPDATE projektek SET kesz_db=0 WHERE id=?", (p["id"],))
-        if rest == 0 and have:
-            self.styles(p)
-        if rest == 0:
-            n = self.con.execute("SELECT COALESCE(SUM(db),0) FROM adagok WHERE projekt=?", (p["id"],)).fetchone()[0]
-            db.log(self.con, f"{p['nev']}: mesterkép kész, {n} kép", p["id"])
+            if not self.waiting(p):
+                db.log(self.con, f"{p['nev']}: mesterkép kész, 0 kép", p["id"])
 
-    def publish(self, p, master):
+    def waiting(self, p):
+        """Hány adag vár még összeadásra. A kikapcsolt észlelések nem számítanak, mert azok nem is kerülnek sorra."""
+        return self.con.execute(f"SELECT COUNT(*) FROM adagok WHERE projekt=? AND allapot='var' AND NOT {eszlelesek.OFF.format('adagok.id')}", (p["id"],)).fetchone()[0]
+
+    def contents(self, p):
+        """A mesterképben lévő képek száma, összes ideje, az első és az utolsó időpontja."""
+        return self.con.execute("SELECT COUNT(*) n, COALESCE(SUM(k.exp),0) s, MIN(k.ido) a, MAX(k.ido) z FROM kepek k JOIN adagok a ON a.id=k.adag"
+                                " WHERE k.projekt=? AND k.allapot='jo' AND a.allapot='kesz' AND a.gen=? AND NOT " + eszlelesek.OFF.format("a.id"), (p["id"], p["gen"])).fetchone()
+
+    def release(self, p, text=None):
+        """A mesterkép kiadása, ha még nem az látszik: kép, égi koordináták, bélyegképek. Az összeadástól külön lépés: addigra a nyers képek
+        felszabadulnak, és ha közben leáll a program vagy a gép, a következő indulásnál innen folytatódik."""
+        p = self.con.execute("SELECT * FROM projektek WHERE id=?", (p["id"],)).fetchone()  # az adag közben változhatott
+        key, info, done = f"kiadas:{p['id']}", db.get(self.con, f"mester:{p['id']}"), db.get(self.con, f"kiadas:{p['id']}") or {}
+        if not info or not info["fajl"] or info["gen"] != p["gen"] or done.get("kep") == info["fajl"]:
+            return False
+        rest = self.waiting(p)
+        if rest and p["kesz_gen"] not in (0, p["gen"]):  # teljes újraszámolás közben a régi, teljes kép látszik
+            return False
+        if not done and not self.fresh and p["kesz_gen"] == p["gen"] and p["kesz_db"] == self.contents(p)["n"]:  # korábbi verzióval készült, és ki is van adva
+            db.put(self.con, key, dict(kep=info["fajl"]))
+            return False
+        tries = done.get("proba", 0) if done.get("most") == info["fajl"] else 0
+        if tries >= 3:
+            raise RuntimeError("Egy adag feldolgozása többször megszakadt, valószínűleg kevés a memória. Más beállítással újraindul")
+        self.job = self.job or dict(projekt=p["slug"], nev=p["nev"], adag=0, adagok=0)
+        self.checked = 0
+        self.tick("mesterkép frissítése", 0, 0)
+        db.put(self.con, key, {**done, "most": info["fajl"], "proba": tries + 1})
+        try:
+            self.publish(p)
+        except BaseException:
+            db.put(self.con, key, {**done, "most": info["fajl"], "proba": tries})  # rendes hiba vagy leállítás, nem összeomlás
+            raise
+        db.put(self.con, key, dict(kep=info["fajl"], **({} if rest else {"rajz": 1})))
+        if not rest:
+            self.styles(p)
+            text = text or f"mesterkép kész, {self.contents(p)['n']} kép"
+        if text:
+            db.log(self.con, f"{p['nev']}: {text}", p["id"])
+        halo.release()
+        return True
+
+    def redraw(self, p):
+        """A kész kép az összeadás után még a zajmérés és az égboltkép nélkül rajzolódik ki, a szerkesztő viszont már azokkal számol. Ha megvannak,
+        egyszer újrarajzolja a mentett szerkesztéssel, hogy a kész kép pontosan az legyen, amit a szerkesztő mutat."""
+        key, folder = f"kiadas:{p['id']}", os.path.join(self.cfg.cache, p["slug"])
+        done = db.get(self.con, key) or {}
+        if not done.get("rajz"):
+            return False
+        rest = {k: v for k, v in done.items() if k != "rajz"}
+        try:
+            code, meta = szerkeszto.load_linear(folder)
+        except (OSError, ValueError):
+            meta = {}
+        if done["rajz"] > 3 or not {"fedes", "zajminta", "felmeres"} & set(meta):  # háromszor félbeszakadt, vagy nincs mivel pontosítani
+            db.put(self.con, key, rest)
+            return False
+        self.job = dict(projekt=p["slug"], nev=p["nev"], adag=0, adagok=0)
+        self.checked = 0
+        self.tick("mesterkép frissítése", 0, 0)
+        db.put(self.con, key, {**done, "rajz": done["rajz"] + 1})
+        edit = self.edits(p)
+        preview.write_edited(folder, code, meta, edit)
+        self.con.execute("UPDATE projektek SET frissitve=? WHERE id=?", (max(time.time(), int(p["frissitve"] or 0) + 1), p["id"]))
+        db.put(self.con, key, rest if self.edits(p) == edit else {**done, "rajz": 1})  # ha közben új szerkesztést mentettek, azzal még egyszer
+        halo.release()
+        return True
+
+    def publish(self, p):
         info = db.get(self.con, f"mester:{p['id']}") or {}
+        name, master = self.fresh or (None, None)
+        self.fresh = None
+        if name != info["fajl"]:
+            master = stack.load_part(os.path.join(self.folder(p["slug"]), info["fajl"]))
         roles = {k: v for k, v in (info.get("szinek") or {}).items() if k in info.get("adagok", {})}
         img, cover = stack.result(master, mono=bool(roles))
-        q = self.con.execute("SELECT COUNT(*) n, COALESCE(SUM(k.exp),0) s, MIN(k.ido) a, MAX(k.ido) z FROM kepek k JOIN adagok a ON a.id=k.adag"
-                             " WHERE k.projekt=? AND k.allapot='jo' AND a.allapot='kesz' AND a.gen=? AND NOT " + eszlelesek.OFF.format("a.id"), (p["id"], p["gen"])).fetchone()
+        master = {k: master[k] for k in ("x0", "y0")}  # innen már csak a helye kell, a gyűjtőképek felszabadulnak
+        q = self.contents(p)
         ref = self.ref(p)
         if lights := [info["adagok"][k] for k, v in roles.items() if v == szurok.LIGHT]:
             img = self.with_light(p, master, img, cover, lights, ref)
@@ -901,10 +1207,14 @@ class Worker:
         if ref.get("ivmp"):
             cards.append(("PIXSCALE", platesolve.pixel_scale(wcs) / z if wcs else ref["ivmp"] / z, "arcsec/pixel"))
         fitsio.write(os.path.join(self.folder(p["slug"]), "mester.fit"), out, cards)
+        del out
         tail = {k: v for k, v in (info.get("ustokos") or {}).items() if k in info.get("adagok", {})}
         if p["ustokos"] and tail:
             img, cover = self.with_comet(p, master, img, cover, tail.values(), ref, cards)
-        w, h, cx, cy = preview.write_all(os.path.join(self.cfg.cache, p["slug"]), img, cover, gain, self.edits(p), ref["fwhm"] * z, self.apart(p, master, cover, info.get("adagok", {})))
+        folder = os.path.join(self.cfg.cache, p["slug"])
+        code, meta, (w, h, cx, cy) = preview.write_linear(folder, img, cover, gain, ref["fwhm"] * z, self.apart(p, master, cover, info.get("adagok", {})))
+        del img, cover
+        preview.write_edited(folder, code, meta, self.edits(p))
         self.con.execute("UPDATE projektek SET kesz_gen=?, kesz_db=?, kesz_drizzle=?, meret=?, frissitve=?, wcs=?, wcs_kep=? WHERE id=?",
                          (p["gen"], q["n"], z, json.dumps([w, h]), time.time(), self.verdict(wcs), json.dumps(platesolve.shift(here, cx, cy)) if wcs else None, p["id"]))
 
@@ -992,6 +1302,7 @@ class Worker:
         w, h, cx, cy = preview.write_all(os.path.join(self.cfg.cache, p["slug"]), img, cover, gain, self.edits(p))
         self.con.execute("UPDATE projektek SET meret=?, frissitve=?, wcs=?, wcs_kep=? WHERE id=?",
                          (json.dumps([w, h]), time.time(), self.verdict(wcs), json.dumps(platesolve.shift(wcs, cx, cy)) if wcs else None, p["id"]))
+        db.put(self.con, f"kiadas:{p['id']}", dict(rajz=1))
         if not p["meret"]:
             db.log(self.con, f"{p['nev']}: kész stack beolvasva", p["id"])
             if kepfajl.stretched(head):

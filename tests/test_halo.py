@@ -115,6 +115,19 @@ def fake(tmp_path, monkeypatch):
     return tmp_path
 
 
+def test_egyszerre_egy_halo_van_a_memoriaban(fake, monkeypatch):
+    """Darabonként 300 MB-ot foglalnak: négy együtt nagy mozaiknál már nem fért el."""
+    monkeypatch.setattr(halo, "_nets", {})
+    monkeypatch.setattr(halo.gep, "run", lambda *a: None)
+    monkeypatch.setattr(halo.cv2.dnn, "readNetFromONNX", lambda path: Fake())
+    st = np.random.default_rng(1).random((90, 70, 3)).astype(np.float32)
+    for n in ("zaj", "nagyit", "zaj"):
+        halo.run(n, st)
+        assert list(halo._nets) == [n] or n == "zaj"  # a második zajszűrés a tárolt eredményt kapja
+    halo.release()
+    assert not halo._nets
+
+
 def test_ugyanarra_a_kepre_csak_egyszer_fut(fake, monkeypatch):
     st = np.random.default_rng(1).random((300, 700, 3)).astype(np.float32)
     a = halo.run("zaj", st)

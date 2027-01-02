@@ -77,6 +77,24 @@ The defaults suit most images. Look at these if you are not happy with the resul
 - [[Üstökös mód]]: stacks the moving comet and the stars separately.
 After a change, start it with [[Újraszámolás]]. The current image stays until the new one is ready.
 
+## Asteroids in the image
+
+At the bottom of the stacking page the [[Kisbolygók keresése]] button searches the raw images for anything that moved among the stars. It can find objects you cannot see in the finished image, where their motion smears them out.
+
+- It needs a series of at least 40 minutes in one night, several hours are much better.
+- The name comes from a public list, which needs an internet connection. Your observing site is not sent.
+- No name does not mean a discovery: most of the time it is an image defect.
+- You also get a video of each find that shows it moving. [[Videó letöltése]] gives you an MP4 file that phones and social media can play.
+
+## Light curves
+
+At the bottom of the stacking page the [[Csillagok fényének mérése]] button measures every star in every raw image. Then turn on [[Fénygörbe]] on the editing page and click any star in the image.
+
+- The star is at the top, its neighbours below in grey. If they move the same way, the sky changed, not the star.
+- Stars with a yellow circle really changed. This takes about 6% for bright stars and 12-30% for fainter ones.
+- A burnt-out star cannot be measured. To measure a bright variable star, use a shorter exposure.
+- The [[Táblázat mentése]] button gives you a CSV file that other programs can open.
+
 # stilus | Style and template | template start galaxy nebula cluster recommended
 One click here sets all the steps. The program picks the template to match the target. If it guessed wrong, choose the right one under [[Mi van a képen?]].
 The styles below give the same image a different mood. If you like your own settings, keep them with [[Saját stílus]].

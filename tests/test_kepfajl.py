@@ -324,3 +324,14 @@ def test_lrgb_zaj():
     assert dev(out) < .45 * dev(img)
     r, g, b = np.median(out[140:160, 190:210], (0, 1))
     assert 1.35 < r / g < 1.65 and .4 < b / g < .6
+
+
+def test_stellina_fejlec(tmp_path):
+    """A Stellina ezredmásodpercben írja a záridőt: a 10 másodperces kép ne legyen közel három óra."""
+    cfa, _ = synth.frame(synth.sky(30, (200, 160)), (200, 160))
+    own = dict(INSTRUME="stellina-0a1b2c", EXPOSURE=10000, PIXSZ=2.4, FOCAL=400, TEMP=28.1, EXPTIME=None, TELESCOP=None, FOCALLEN=None, XPIXSZ=None)
+    synth.save(tmp_path / "img-0001r.fits", cfa, **own)
+    h = kepfajl.read_header(str(tmp_path / "img-0001r.fits"))
+    assert (h["EXPTIME"], h["XPIXSZ"], h["FOCALLEN"], h["CCD-TEMP"]) == (10.0, 2.4, 400, 28.1) and kepfajl.is_raw(h)
+    synth.save(tmp_path / "mas.fits", cfa, **{**own, "INSTRUME": "ZWO ASI533MC Pro", "EXPOSURE": 300})
+    assert "EXPTIME" not in kepfajl.read_header(str(tmp_path / "mas.fits"))  # másnál a szabvány szerinti másodperc marad

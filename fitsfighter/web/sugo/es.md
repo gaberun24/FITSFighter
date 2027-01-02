@@ -77,6 +77,24 @@ Los valores por defecto sirven para la mayoría de las imágenes. Mira esto si a
 - [[Üstökös mód]]: suma por separado el cometa en movimiento y las estrellas.
 Tras un cambio, inícialo con [[Újraszámolás]]. La imagen actual se conserva mientras tanto.
 
+## Asteroides en la imagen
+
+Al final de la página de apilado, el botón [[Kisbolygók keresése]] revisa las imágenes originales en busca de algo que se moviera entre las estrellas. Puede encontrar objetos que no se ven en la imagen final, donde su movimiento los difumina.
+
+- Hace falta una serie de al menos 40 minutos en una misma noche; varias horas es mucho mejor.
+- El nombre sale de una lista pública, para lo que hace falta internet. Tu lugar de observación no se envía.
+- Sin nombre todavía no es un descubrimiento: casi siempre es un defecto de la imagen.
+- De cada hallazgo se crea también un vídeo en el que se ve cómo se mueve. [[Videó letöltése]] da un archivo MP4 que se puede ver en el móvil y en las redes sociales.
+
+## Curvas de luz
+
+Al final de la página de apilado, el botón [[Csillagok fényének mérése]] mide cada estrella en cada imagen original. Después activa [[Fénygörbe]] en la página de edición y haz clic en cualquier estrella de la imagen.
+
+- Arriba está la estrella y debajo, en gris, sus vecinas. Si se mueven igual, cambió el cielo, no la estrella.
+- Las estrellas con un círculo amarillo cambiaron de verdad. Hace falta cerca de un 6 % en las brillantes y un 12-30 % en las débiles.
+- Una estrella quemada no se puede medir. Para medir una variable brillante, usa una exposición más corta.
+- El botón [[Táblázat mentése]] da un archivo CSV que otros programas pueden abrir.
+
 # stilus | Estilo y plantilla | plantilla inicio galaxia nebulosa cúmulo recomendado
 Aquí un solo clic ajusta todos los pasos. El programa elige la plantilla según el objeto. Si se equivocó, elige la correcta en [[Mi van a képen?]].
 Los estilos de abajo dan otro ambiente a la misma imagen. Si te gustan tus propios ajustes, guárdalos con [[Saját stílus]].

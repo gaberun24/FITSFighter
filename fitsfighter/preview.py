@@ -88,7 +88,15 @@ def fit(img, side):
 
 
 def write_all(folder, img, cover, gain=None, edit=None, fwhm=3.0, filters=None):
-    """Előnézetek a mesterképből, a mentett szerkesztéssel. Visszaad: (szélesség, magasság, bal, felső).
+    """Előnézetek a mesterképből, a mentett szerkesztéssel. Visszaad: (szélesség, magasság, bal, felső)."""
+    code, meta, box = write_linear(folder, img, cover, gain, fwhm, filters)
+    write_edited(folder, code, meta, edit)
+    return box
+
+
+def write_linear(folder, img, cover, gain=None, fwhm=3.0, filters=None):
+    """A kidolgozás alapja a mesterképből: (lineáris kép, adatai, (szélesség, magasság, bal, felső)). Külön lépés, hogy a hívó a kidolgozás
+    előtt elengedhesse a mesterképet: nagy mozaiknál a kettő együtt nem fér el a memóriában.
     filters: {betű: függvény} a fekete-fehér kamera szűrőnkénti stackjei ugyanazon a rácson; a keverő ezekből készít külön rétegeket."""
     x0, y0, x1, y1 = crop_box(cover)
     img, cover = img[y0:y1, x0:x1], cover[y0:y1, x0:x1]
@@ -102,8 +110,7 @@ def write_all(folder, img, cover, gain=None, edit=None, fwhm=3.0, filters=None):
         fajlok.replace(f"{folder}/szuro.tmp.npy", f"{folder}/szuro-{k}.npy")
     meta["kevero"] = kevero.Maps(folder)
     save(f"{folder}/nyers.jpg", fit((lin * 255 + .5).astype(np.uint8), 1600), 85)
-    write_edited(folder, code, meta, edit)
-    return x1 - x0, y1 - y0, x0, y0
+    return code, meta, (x1 - x0, y1 - y0, x0, y0)
 
 
 def write_edited(folder, code, meta, edit):

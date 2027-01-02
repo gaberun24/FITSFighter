@@ -10,7 +10,12 @@ Electron, Chromium        MIT, BSD ...            https://www.electronjs.org
 Python                    PSF-2.0                 https://www.python.org
 NumPy                     BSD-3-Clause            https://numpy.org
 OpenCV                    Apache-2.0              https://opencv.org
-FFmpeg                    LGPL-2.1                https://ffmpeg.org (az OpenCV és az Electron része / part of OpenCV and Electron)
+FFmpeg                    LGPL-2.1, GPL-2.0+      https://ffmpeg.org (az OpenCV, az Electron és a PyAV része / part of OpenCV, Electron and PyAV)
+PyAV (av)                 BSD-3-Clause            https://github.com/PyAV-Org/PyAV
+                                                  a benne lévő videós könyvtárak forrása / sources of the video libraries inside: https://github.com/PyAV-Org/pyav-ffmpeg
+x264, x265                GPL-2.0+                https://www.videolan.org/developers/x264.html, https://x265.readthedocs.io (a PyAV része / part of PyAV)
+dav1d, SVT-AV1, libvpx, Opus, WebP, VMAF, FreeType, HarfBuzz, FriBidi, libunibreak
+                          BSD, MIT, LGPL, zlib    (a PyAV része / part of PyAV)
 rawpy                     MIT                     https://github.com/letmaik/rawpy
 LibRaw                    LGPL-2.1, CDDL-1.0      https://www.libraw.org
 ONNX Runtime              MIT                     https://onnxruntime.ai
@@ -45,6 +50,8 @@ GeoNames                  CC BY 4.0               https://www.geonames.org
 NSNS DR0.2                CC BY-NC-SA 4.0         Stefan Ziegenbalg, https://www.simg.de
                                                   futás közben tölti le, csak nem kereskedelmi célra; a WHAM felmérés adatait is használja
                                                   downloaded while running, non-commercial use only; it also uses data from the WHAM survey
+SkyBoT                    https://ssp.imcce.fr    IMCCE, Observatoire de Paris (Berthier et al. 2006)
+                                                  kisbolygókeresésnél innen kérdezi le a neveket / names of asteroids are looked up here
 SDSS                      https://www.sdss.org    ezeken tanultak a neurális hálók, a képeik nincsenek a programban
 IPHAS DR2                 https://www.iphas.org   the neural networks were trained on these, their images are not in the program
 

@@ -77,6 +77,24 @@ Az alapértékek a legtöbb képhez jók. Ezeket akkor nézd meg, ha valami nem 
 - [[Üstökös mód]]: a mozgó üstököst és a csillagokat külön adja össze.
 Változtatás után az [[Újraszámolás]] gombbal indul. A mostani kép addig megmarad.
 
+## Kisbolygók a képen
+
+A Feldolgozás lap alján a [[Kisbolygók keresése]] gomb végignézi a nyers képeket, mozdult-e el valami a csillagok között. Azt is megtalálhatja, ami a kész képen nem látszik, mert ott a mozgása miatt szétkenődik.
+
+- Egy éjszakán legalább 40 percig tartó sorozat kell hozzá, több óra sokkal jobb.
+- A név egy nyilvános listából jön, ehhez internet kell. Az észlelési helyed nem megy el.
+- Ha nincs neve, az még nem felfedezés: többnyire képhiba.
+- A találatokról videó is készül, amin látszik, ahogy mozognak. A [[Videó letöltése]] MP4 fájlt ad, ezt a telefonok és a közösségi oldalak is lejátsszák.
+
+## Fénygörbék
+
+A Feldolgozás lap alján a [[Csillagok fényének mérése]] gomb minden csillagot megmér minden nyers képen. Utána a Kidolgozás lapon a [[Fénygörbe]] gombot kapcsold be, és a képen bármelyik csillagra rákattinthatsz.
+
+- Felül a csillag látszik, alatta szürkén a szomszédai. Ha ők is ugyanúgy mozdulnak, az ég változott, nem a csillag.
+- A sárga karikás csillagoknak tényleg változott a fénye. Fényes csillagnál kb. 6%, halványabbnál 12-30% változás kell ehhez.
+- A beégett csillag nem mérhető. Ha fényes változócsillagot akarsz mérni, fotózd rövidebb záridővel.
+- A [[Táblázat mentése]] gomb CSV fájlt ad, ezt más programok is megnyitják.
+
 # stilus | Stílus és sablon | sablon kiindulás galaxis köd halmaz ajánlott
 Itt egyetlen kattintással az összes lépést beállítod. A sablont a program a célponthoz választja. Ha rosszul ismerte fel, a [[Mi van a képen?]] listában kiválaszthatod a jót.
 A stílusok alatta ugyanarra a képre adnak más-más hangulatot. Ha egy saját beállításod bevált, a [[Saját stílus]] gombbal elteheted.

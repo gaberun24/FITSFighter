@@ -66,6 +66,25 @@ def test_kikapcsolt_ejszaka_uj_kepei_varnak(env):
     assert master(env)[0]["STACKCNT"] == 14
 
 
+def test_ujraszamolas_kikapcsolt_ejszakaval(env):
+    """A kikapcsolt éjszaka adagjai nem kerülnek sorra, ezért az új kép nem várhat rájuk."""
+    shoot(env.raw / "este1", 8)
+    shoot(env.raw / "este2", 6, start="2025-04-04T21:{:02d}:{:02d}", seed=1)
+    w = worker.Worker(env)
+    drain(w)
+    c = TestClient(web.create(env))
+    q = nights(c, "m-51-ircut")[1]
+    turn = lambda on: c.patch("/api/projekt/m-51-ircut/eszleles", json=dict(nap=q["nap"], eszkoz=q["eszkoz"], be=on), headers=H1)
+    turn(False)
+    drain(w)
+    c.patch("/api/projekt/m-51-ircut", json={"szigma": 4}, headers=H1)
+    drain(w)
+    assert rows(w, "SELECT gen, kesz_gen, kesz_db FROM projektek") == [(2, 2, 8)] and master(env)[0]["STACKCNT"] == 8
+    turn(True)
+    drain(w)
+    assert rows(w, "SELECT gen, kesz_gen, kesz_db FROM projektek") == [(2, 2, 14)] and master(env)[0]["STACKCNT"] == 14
+
+
 def test_sajat_projekt(env, tmp_path):
     """Képek a saját helyükről, másolás nélkül; csak a felhasználó indítására kezdi el."""
     far = tmp_path / "kulso"

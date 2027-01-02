@@ -6,7 +6,7 @@
 
 Ingyenes, nyílt forráskódú program mélyég-fotókhoz: a nyers képektől a kész képig, egy helyen. Seestarhoz, csillagászati kamerához és fényképezőgéphez.
 
-> **Próbaváltozat (0.1.0).** Működik, de még változik. Az eredeti képeidről mindig legyen másolatod.
+> **Próbaváltozat (0.1.1).** Működik, de még változik. Az eredeti képeidről mindig legyen másolatod.
 
 ![Balra egyetlen nyers kép, jobbra 15 kép összeadva](fitsfighter/web/sugo/stack.jpg)
 
@@ -20,10 +20,12 @@ Ingyenes, nyílt forráskódú program mélyég-fotókhoz: a nyers képektől a 
 - **Saját neurális hálók:** zajszűrő, élesítő és csillagleszedő, processzoron és videokártyán is. Kapcsolhatók, mert kitalált részletet is rajzolhatnak.
 - **Keverő:** hidrogén-, oxigén- és csillagréteg, réteg másik projektből vagy képfájlból.
 - **Kivitel:** PNG, JPG, 16 bites TIFF, Photoshop-rétegek, feliratos kép, adatlap, FITS.
+- **Kisbolygókereső:** a nyers képeken megkeresi, mi mozdult el a csillagok között, megmondja a nevét, és videót készít róla.
+- **Fénygörbék:** a képen egy csillagra kattintva látod, hogyan változott a fénye az éjszaka alatt, és a program megjelöli a változócsillagokat.
 - **Tervező, égbolt, statisztika:** mit érdemes ma este fotózni, és mennyi fényt gyűjtöttél eddig.
 - Beépített bemutató és súgó, magyarul, angolul, németül, franciául és spanyolul.
 
-A képeid és az észlelési helyed a gépeden maradnak. Internetet egyetlen dologra használ: a háttér kiegyenlítéséhez letölt egy részletet egy égboltfelmérésből, ehhez csak azt küldi el, hova néz a képed az égen.
+A képeid és az észlelési helyed a gépeden maradnak. Internetet két dologra használ: a háttér kiegyenlítéséhez letölt egy részletet egy égboltfelmérésből, a kisbolygók nevét pedig egy nyilvános listából kérdezi le. Ehhez csak azt küldi el, hova néz a képed az égen, és kisbolygókeresésnél a felvétel időpontját.
 
 ## Telepítés
 
@@ -79,7 +81,7 @@ Copyright (C) 2026–2027 Hájas Gábor
 
 Free, open source software for deep-sky photos: from raw frames to the finished image, in one place. For the Seestar, astronomy cameras and ordinary cameras.
 
-> **Trial version (0.1.0).** It works, but it is still changing. Always keep a copy of your original images.
+> **Trial version (0.1.1).** It works, but it is still changing. Always keep a copy of your original images.
 
 ## What can it do?
 
@@ -89,10 +91,12 @@ Free, open source software for deep-sky photos: from raw frames to the finished 
 - **Its own neural networks:** noise reduction, sharpening and star removal, on the processor or the graphics card. They are optional, because they can also draw detail that is not there.
 - **Mixer:** hydrogen, oxygen and star layers, and layers from another project or an image file.
 - **Export:** PNG, JPG, 16-bit TIFF, Photoshop layers, annotated image, processing report, FITS.
+- **Asteroid finder:** searches the raw images for anything that moved among the stars, tells you its name, and makes a video of it.
+- **Light curves:** click a star in the image to see how its brightness changed during the night; the program also marks variable stars.
 - **Planner, sky map, statistics:** what is worth photographing tonight, and how much light you have collected so far.
 - A built-in tour and help in English, German, French, Spanish and Hungarian.
 
-Your images and your observing site stay on your computer. It uses the internet for one thing only: to even out the background it downloads part of a sky survey, and for this it only sends where your image points in the sky.
+Your images and your observing site stay on your computer. It uses the internet for two things: to even out the background it downloads part of a sky survey, and it looks up asteroid names in a public list. For this it only sends where your image points in the sky, and for asteroids the time of the images.
 
 ## Installing
 

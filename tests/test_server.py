@@ -68,7 +68,7 @@ def test_teljes_folyamat(env):
     # második este: csak az új képek adagjával dolgozik
     old = rows(w, "SELECT id, fajl FROM adagok")
     shoot(env.raw / "este2", 6, start="2025-04-04T21:{:02d}:{:02d}", seed=1)
-    assert drain(w) == 2
+    assert drain(w) == 3  # összeadás, mérések, és a kép pontosítása a mérésekkel
     assert rows(w, "SELECT id, fajl FROM adagok")[:len(old)] == old
     assert master(env)[0]["STACKCNT"] == 20
     # a nyers képekhez nem nyúl
@@ -241,6 +241,74 @@ def test_osszeomlas_utan_nem_indul_orokke(env):
     TestClient(web.create(env)).patch("/api/projekt/m-51-ircut", json={"szigma": 4}, headers=H1)
     w.retry.clear()
     assert w.step() and rows(w, "SELECT hiba, kesz_db FROM projektek") == [(None, 4)]
+
+
+def test_felbeszakadt_kiadas_folytatodik(env, monkeypatch):
+    """Ha a kész összeadásból a kép rajzolása közben áll le a program, a következő indulás pótolja, és nem ragad benn a régi kép."""
+    shoot(env.raw / "a", 16)
+    w = worker.Worker(env)
+    drain(w)
+    TestClient(web.create(env)).patch("/api/projekt/m-51-ircut", json={"szigma": 4}, headers=H1)
+    state = lambda: rows(w, "SELECT gen, kesz_gen, kesz_db FROM projektek")[0]
+    with monkeypatch.context() as m:
+        m.setattr(worker.preview, "write_edited", lambda *a: (_ for _ in ()).throw(SystemExit))
+        with pytest.raises(SystemExit):
+            drain(w)
+    assert state() == (2, 1, 16) and rows(w, "SELECT COUNT(*) FROM adagok WHERE allapot='var'") == [(0,)]
+    w.con.close()
+    w = worker.Worker(env)
+    seen = []
+    monkeypatch.setattr(w, "batch", lambda *a: seen.append(a))
+    drain(w)
+    assert state() == (2, 2, 16) and not seen  # az összeadást nem kellett megismételni
+    assert "mesterkép kész, 16 kép" in rows(w, "SELECT szoveg FROM naplo WHERE szoveg LIKE '%mesterkép kész%' ORDER BY id DESC")[0][0]
+    assert w.fresh is None and drain(w) == 0
+
+
+def test_a_kesz_kep_az_amit_a_szerkeszto_mutat(env):
+    """Az összeadás végén a zajmérés még nincs meg. Ha elkészült, a mentett szerkesztés képe is azzal számol, mint a szerkesztő."""
+    shoot(env.raw / "a", 16)
+    w = worker.Worker(env)
+    drain(w)
+    api, folder = TestClient(web.create(env)), env.cache / "m-51-ircut"
+    look = api.get("/api/projekt/m-51-ircut").json()["szerk"] or {}
+    assert api.put("/api/projekt/m-51-ircut/szerkeszto", json={**worker.szerkeszto.DEFAULT, **look, "zaj": .9, "telit": 1.7}, headers=H1).status_code == 200
+    api.patch("/api/projekt/m-51-ircut", json={"szigma": 4}, headers=H1)
+    before = (folder / "kep.jpg").stat().st_mtime_ns
+    drain(w)
+    code, meta = worker.szerkeszto.load_linear(str(folder))
+    assert "fedes" in meta and (folder / "kep.jpg").stat().st_mtime_ns > before
+    want = worker.szerkeszto.render(code, meta, w.edits({"id": 1}))
+    assert (cv2.cvtColor(cv2.imread(str(folder / "teljes.png")), cv2.COLOR_BGR2RGB) == want).all()
+    assert "rajz" not in db.get(w.con, "kiadas:1") and drain(w) == 0  # csak egyszer
+    db.put(w.con, "kiadas:1", {**db.get(w.con, "kiadas:1"), "rajz": 4})  # háromszor összeomlott közben: nem próbálja örökké
+    assert drain(w) == 0 and "rajz" not in db.get(w.con, "kiadas:1")
+
+
+def test_kiadas_korabbi_verzio_utan(env):
+    shoot(env.raw / "a", 4)
+    w = worker.Worker(env)
+    drain(w)
+    when = lambda: rows(w, "SELECT frissitve FROM projektek")
+    old = when()
+    w.con.execute("DELETE FROM ertekek WHERE kulcs='kiadas:1'")  # a korábbi verzió ezt még nem jegyezte fel
+    assert drain(w) == 0 and when() == old and db.get(w.con, "kiadas:1")["kep"] == db.get(w.con, "mester:1")["fajl"]
+    w.con.execute("DELETE FROM ertekek WHERE kulcs='kiadas:1'")
+    w.con.execute("UPDATE projektek SET kesz_gen=0, kesz_db=0")  # korábbi verzióval félbemaradt
+    assert drain(w) >= 1 and when() != old and rows(w, "SELECT kesz_gen, kesz_db FROM projektek") == [(1, 4)]
+
+
+def test_kiadas_osszeomlasa_nem_indul_orokke(env):
+    shoot(env.raw / "a", 4)
+    w = worker.Worker(env)
+    drain(w)
+    db.put(w.con, "kiadas:1", {"most": db.get(w.con, "mester:1")["fajl"], "proba": 3})
+    w.con.execute("UPDATE projektek SET kesz_gen=0")
+    assert w.step() is False and "megszakadt" in rows(w, "SELECT hiba FROM projektek")[0][0]
+    TestClient(web.create(env)).patch("/api/projekt/m-51-ircut", json={"szigma": 4}, headers=H1)
+    w.retry.clear()
+    drain(w)
+    assert rows(w, "SELECT hiba, kesz_gen, kesz_db FROM projektek") == [(None, 2, 4)]
 
 
 def test_hatralevo_ido(env):

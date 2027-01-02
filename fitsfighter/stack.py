@@ -25,25 +25,6 @@ class Stopped(Exception):
     """A munkát félbe kellett hagyni (szünet vagy leállítás)."""
 
 
-def fix_hot_pixels(cfa, bg, noise, mono=False):
-    """Magányos forró pixelek javítása az azonos színű szomszédok alapján."""
-    ring = np.ones((3, 3), np.uint8)
-    ring[1, 1] = 0
-    out, step = cfa, 1 if mono else 2
-    for y in range(step):
-        for x in range(step):
-            p = cfa[y::step, x::step].copy()
-            top = cv2.dilate(p, ring).astype(np.float32)
-            v = p.astype(np.float32)
-            hot = (v - top > 10 * noise) & (top - bg < 0.1 * (v - bg) + 4 * noise)
-            if hot.any():
-                if out is cfa:
-                    out = cfa.copy()
-                p[hot] = cv2.medianBlur(p, 3)[hot]
-                out[y::step, x::step] = p
-    return out
-
-
 def background_plane(cfa, bayer="GRBG"):
     """Lineáris háttér csatornánként [állandó, x, y], közvetlenül a Bayer-pixelekből.
     A fényes részek (köd, galaxis) nem számítanak bele."""

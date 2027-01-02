@@ -87,12 +87,19 @@ def _compute(name, st):
                 cut = np.ascontiguousarray(cut.transpose(2, 0, 1)[None])
                 got = gep.run(name, path, probe if available("zaj") else None, TILE + 2 * edge, cut)
                 if got is None:  # nincs videokártya, lassabb, hibázott, vagy a felhasználó a processzort választotta
-                    if name not in _nets:
+                    if name not in _nets:  # egyszerre csak egy marad bent: darabonként 300 MB-ot foglalnak, a betöltésük viszont csak tizedmásodperc
+                        _nets.clear()
                         _nets[name] = cv2.dnn.readNetFromONNX(path)
                     _nets[name].setInput(cut)
                     got = _nets[name].forward()
                 out[y:y + b, x:x + a] = got[0].transpose(1, 2, 0)[edge:edge + b, edge:edge + a]
     return np.clip(out[:h, :w], 0, 1)
+
+
+def release():
+    """A betöltött háló elengedése, ha egy ideig biztosan nem kell."""
+    with _lock:
+        _nets.clear()
 
 
 def scaled(name, st, fwhm):
